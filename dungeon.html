@@ -7382,6 +7382,7 @@ function elegirCartaHabilidad(cartaId){
     abrirEleccionHabilidad(); // encolado: la siguiente elección pendiente, si la hay
   }else{
     gs=GS.PLAYING;
+    show(null); // cierra la pantalla de elección de carta: antes quedaba el overlay encima y el juego parecía trabado
   }
 }
 // Ejecuta lo que sea que esté en el slot N (1-indexado, tecla 1-5) de la barra.
