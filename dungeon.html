@@ -315,6 +315,7 @@ input:focus{border-color:#c9a227;}
 .best-pips{display:flex;justify-content:center;gap:2px;margin:3px 0;}
 .best-pip{width:4px;height:4px;border-radius:50%;background:rgba(122,42,42,.2);}
 .best-pip.on{background:#a03030;}
+.best-ability{font-size:9px;color:#d8c48a;line-height:1.25;margin-top:3px;}
 .best-flavor{font-size:8.5px;font-style:italic;color:#8a7550;line-height:1.25;margin-top:2px;}
 @keyframes pd{from{opacity:.5;text-shadow:0 0 10px rgba(200,48,32,.5)}to{opacity:1;text-shadow:0 0 22px rgba(255,60,20,1),0 0 45px rgba(200,48,32,.4)}}
 .zoom-btn{font-family:'Cinzel',serif;font-weight:700;font-size:10px;background:rgba(8,4,2,.9);color:#a8863c;
@@ -414,6 +415,8 @@ input:focus{border-color:#c9a227;}
   animation:pd 1.8s ease-in-out infinite alternate;text-align:center;}
 
 /* Barra de habilidades dentro del marco (dic 2026): bandeja hundida del marco inferior; escala con el lienzo (--u = px de pantalla por px lógico) */
+/* la barra de habilidades no se dibuja encima de inventario/pausa/menús */
+body:has(.sc.on) #action-bar{display:none!important;}
 body.fr-on #action-bar{bottom:calc(var(--u,1.38)*8px + 2px);gap:calc(var(--u,1.38)*3px);}
 body.fr-on .ab-slot{width:max(24px,calc(var(--u,1.38)*26px));height:max(24px,calc(var(--u,1.38)*26px));border-radius:3px;
   background:linear-gradient(#0d0906,#1c130b);border:1px solid var(--fr-edge,rgba(201,162,39,.5));
@@ -1358,7 +1361,7 @@ const STAFF_CREPUSCULO_MIN_FLOOR=19,STAFF_CREPUSCULO_CHANCE=0.04;
 // las 4, desde piso 8. Objetivo del spec: ~1-2 varitas por run combinando piso+cofre.
 const WAND_MIN_FLOOR=8,WAND_GROUND_CHANCE=0.035,WAND_CHEST_CHANCE=0.028;
 // Puertas Secretas + Buscar (spec v1.1, jul 2026)
-const SECRET_ROOM_MIN_FLOOR=4,SECRET_ROOM_CHANCE=0.35,SECRET_PASSAGE_CHANCE=0.25;
+const SECRET_ROOM_MIN_FLOOR=4,SECRET_ROOM_CHANCE=0.35,SECRET_PASSAGE_CHANCE=0.30;
 const SEARCH_CHANCE=0.35; // por secreto adyacente (puerta O trampa), por cada tecla B
 // Laberintos & Cuartos Oscuros (spec v1.1, jul 2026)
 const MAZE_SECRET_PASSAGE_CHANCE=0.40,MAZE_TRAP_MULT=1.5,MAZE_BRAID_RATE=0.18;
@@ -2038,7 +2041,7 @@ const ET={
   automata_hierro:{n:'Autómata de Hierro',hp:78,str:19,dex:5,xp:175,g:50,r:6,undead:false,mindless:true,hugeSize:true},
   enano_corrupto:{n:'Enano Corrupto',hp:70,str:16,dex:11,xp:165,g:55,r:6,undead:false,doubleAttack:true},
   // ── Las 15 del documento del Lich ──
-  aracnido:{n:'Arácnido Cavernario',hp:22,str:6,dex:12,xp:20,g:6,r:6,undead:false,ranged:true,rangedRange:5,rangedChance:0.5,rangedDmg:()=>0,rangedWeb:true,rangedCol:'#c8d878',poisonChance:0.40,poisonPct:0.08,poisonTurns:3}, // Veneno agregado ago 2026: complementa la telaraña — inmoviliza de lejos, envenena de cerca
+  aracnido:{n:'Arácnido Cavernario',hp:22,str:6,dex:12,xp:20,g:6,r:6,undead:false,ranged:true,rangedRange:5,rangedChance:1,rangedDmg:()=>0,rangedWeb:true,webChance:0.40,webCd:2,rangedCol:'#c8d878',poisonChance:0.40,poisonPct:0.08,poisonTurns:3}, // Veneno agregado ago 2026: complementa la telaraña — inmoviliza de lejos, envenena de cerca
   trasgo_chaman:{n:'Trasgo Chamán',hp:24,str:5,dex:10,xp:22,g:8,r:6,undead:false,ranged:true,rangedRange:5,rangedChance:0.45,rangedDmg:()=>3+rnd(4),rangedCol:'#9868e0'},
   troglodita:{n:'Troglodita',hp:30,str:10,dex:8,xp:30,g:10,r:5,undead:false,stench:true},
   ahogado:{n:'Ahogado',hp:40,str:11,dex:7,xp:36,g:10,r:5,undead:true,explodeOnDeath:true},
@@ -2046,7 +2049,7 @@ const ET={
   hidra_pantano:{n:'Hidra de Pantano',hp:55,str:13,dex:6,xp:48,g:16,r:5,undead:false,regenThreshold:true,hugeSize:true},
   momia_helada:{n:'Momia Helada',hp:50,str:12,dex:6,xp:46,g:14,r:5,undead:true,curseOnHit:true},
   arana_viuda:{n:'Araña Viuda de las Profundidades',hp:55,str:13,dex:13,xp:55,g:18,r:6,undead:false,
-    ranged:true,rangedRange:5,rangedChance:0.5,rangedDmg:()=>0,rangedWeb:true,rangedCol:'#a8c8d8',
+    ranged:true,rangedRange:5,rangedChance:1,rangedDmg:()=>0,rangedWeb:true,webChance:0.50,webCd:2,rangedCol:'#a8c8d8',
     poisonChance:0.40,poisonPct:0.10,poisonTurns:3}, // evolución del Arácnido — Catacumbas 15-18, veneno más concentrado (10% vs 8%)
   yeti:{n:'Yeti',hp:65,str:15,dex:7,xp:60,g:20,r:5,undead:false,roar:true,hugeSize:true},
   elemental_hielo:{n:'Elemental de Hielo',hp:60,str:10,dex:8,xp:58,g:18,r:7,undead:false,ranged:true,rangedRange:6,rangedChance:0.5,rangedDmg:()=>5+rnd(6),rangedCol:'#90d8f0',hugeSize:true},
@@ -2194,6 +2197,8 @@ const BESTIARY_INFO={
   tirano_mirada:{range:'Piso 30 (Mini Boss)',threat:5,flavor:'Un solo ojo central, y sin embargo ve todo lo que temés.'},
   dragon_dorado:{range:'Piso 32',threat:5,flavor:'Guardián final de Grimhollow. Su aliento no perdona errores.'}
 };
+// Qué HACE cada criatura (se muestra en el Bestiario al derrotarla). Solo habilidades — nunca vida, daño ni números.
+const BEST_ABILITY={"gusano_excavador": "Surge de la tierra para custodiar lo que esconde.","caballero_piedra": "Una estatua animada: no siente ni teme, solo defiende lo suyo.","reflejo_escarcha": "Imita tu forma desde el espejo. No tiene mente: solo ataca.","ratag": "Sin habilidades: pelea cuerpo a cuerpo.","emu": "Sin habilidades: pelea cuerpo a cuerpo.","kobold": "Sin habilidades: pelea cuerpo a cuerpo.","goblin": "Sin habilidades: pelea cuerpo a cuerpo.","esqueleto": "Muerto viviente: sin habilidades especiales.","cascabel": "Su mordida te drena Fuerza.","hobgoblin": "Sin habilidades: pelea cuerpo a cuerpo.","zombi": "Muerto viviente: sin habilidades especiales.","gnoll": "Sin habilidades: pelea cuerpo a cuerpo.","duende": "Te roba oro al golpearte.","orco": "Sin habilidades: pelea cuerpo a cuerpo.","direwolf": "Sus mordidas te hacen sangrar.","aquator": "Su toque oxida tu armadura.","espectro": "Incorpóreo y volador: atraviesa lo que lo rodea.","ojo": "Su mirada te paraliza al golpear.","hielo": "Su toque te congela.","ogro": "Enorme, golpea con mucha fuerza.","oso_polar": "Sus zarpazos te hacen sangrar.","centauro": "Enorme: golpea con fuerza.","ninfa": "Te roba un encantamiento y es muy esquiva.","troll": "Enorme y de vitalidad excepcional.","vampiro": "Criatura de la noche de vitalidad excepcional.","medusa": "Su mirada te confunde.","lich": "Lanza hechizos a distancia, levanta muertos y huye si lo hieren de gravedad.","grifo": "Vuela, se regenera y sus garras te hacen sangrar.","jabberwock": "Casi siempre duerme. Si despierta, sus heridas sangran mucho y no puede ser desterrado.","urvile": "Una mole enorme que golpea con furia.","sapo_gigante": "Su mordida puede envenenarte.","grick": "Se oculta y te embosca antes de que lo veas.","sanguijuela": "Se te pega al cuerpo y no te suelta mientras te va drenando.","lagarto_hombre": "Sus golpes pueden empujarte hacia atrás.","armadura_animada": "Su placa absorbe buena parte de tus primeros golpes.","automata_hierro": "Sin mente: avanza sin miedo ni dudas.","enano_corrupto": "Ataca dos veces seguidas.","aracnido": "Lanza telarañas a distancia que te inmovilizan, y su mordida envenena.","trasgo_chaman": "Lanza hechizos a distancia.","troglodita": "Su hedor te debilita (reduce tu Fuerza un rato).","ahogado": "Muerto viviente que explota al morir.","bullywug": "Lanza hechizos a distancia.","hidra_pantano": "Se regenera salvo que la hieras con golpes fuertes.","momia_helada": "Sus golpes pueden maldecirte.","arana_viuda": "Lanza telarañas a distancia que te inmovilizan, y su veneno es más concentrado.","yeti": "Su rugido puede congelarte de miedo.","elemental_hielo": "Lanza hielo a distancia.","espiritu_forja": "Lanza fuego a distancia que puede dejarte ardiendo.","herrero_maldito": "Sus golpes pueden maldecir tu arma.","monstruo_oxido": "Su toque corroe tu equipo y debilita tus golpes.","elemental_fuego": "Lanza fuego a distancia y su aura te quema.","aparicion_arcana": "Incorpórea y voladora; lanza hechizos y esquiva muchos ataques.","naga_ruinas": "Escupe veneno a distancia.","guardian_runas": "Devuelve parte de lo que le hacés.","horror_corrosivo": "Su toque corroe tu equipo con fuerza.","nigromante": "Lanza hechizos a distancia y levanta muertos.","rey_goblin": "Convoca goblins para que peleen a su lado.","bruja_verde": "Crea señuelos de sí misma y te maldice a distancia.","caballero_muerte": "Sus golpes pueden llenarte de miedo.","golem_arcilla": "Sin mente: solo avanza y golpea.","golem_turba": "Sin mente: solo avanza y golpea.","golem_hielo": "Sin mente: solo avanza y golpea.","golem_hierro": "Sin mente: solo avanza y golpea.","golem_acero": "Sin mente: solo avanza y golpea.","golem_piedra": "Acumula calor con cada golpe que recibe y estalla al sobrecargarse.","tirano_mirada": "Dispara rayos de distinto tipo desde lejos.","mimic": "Se hace pasar por un cofre y te ataca al abrirlo.","dragon_dorado": "Su aliento de fuego te alcanza desde lejos, y cambia de fase al caer herido."};
 const ITEM_INFO={
   gold:{n:'Oro',ic:'iGold',desc:'El botín universal — puntaje, y moneda real para el Mercader.'},
   potion:{n:'Poción de Vida',ic:'iPotion',desc:'Restaura salud al instante.'},
@@ -2279,7 +2284,10 @@ const TEXTS={
   APPARITION_DODGE:'👻 Tu golpe atraviesa a la Aparición Arcana — es intangible por un instante.',
   RUNE_REFLECT:(d)=>(`🔮 El Guardián de Runas refleja tu propio poder: ${d}.`),
   MINDLESS_IMMUNE:(E)=>(`${E.n} no tiene mente que confundir, ni sangre que congelar — no le hace nada.`),
-  SPIDER_WEB:'🕸 Una telaraña te envuelve las piernas — no podés moverte.',
+  SPIDER_WEB:'🕸 Una telaraña te envuelve las piernas — no podés moverte, pero sí atacar a quien esté al lado (a medio daño) o usar objetos y hechizos.',
+  SPIDER_WEB_MISS:'🕸 La telaraña pasa de largo y se pega en la pared.',
+  SPIDER_WEB_DODGE:'🕸 ¡Esquivás la telaraña de un salto!',
+  WEBBED_STUCK:'🕸 Seguís atrapado en la telaraña: no podés moverte.',
   LICH_RAISE:(n)=>(`💀 El Lich extiende la mano — un ${n} se levanta del suelo.`),
   MINIBOSS_AMBIENT:{
     rey_goblin:'Escuchás gritos de guerra organizados en la distancia... alguien está al mando.',
@@ -2356,6 +2364,8 @@ const TEXTS={
   LEVEL_UP_SAGRADO_LOST:'Tu Poder Sagrado ya estaba lleno — el don de este nivel se pierde.',
   CHEST_STR_SCROLL:'Cofre: ¡Pergamino de Fuerza! STR permanente +1.',
   CHEST_EMPTY:'Cofre: vacío. Ya lo habían saqueado.',
+  SECRET_PASSAGE_CROSS:'🕳 Un pasaje secreto: es un atajo hacia otra parte del piso, no una sala con botín.',
+  SECRET_ROOM_LOOTED:'🏚 Esta sala ya fue saqueada: no queda nada.',
   CHEST_RESURRECTION:'✟ ¡Una Poción de Resurrección! Un milagro que te encontraste — no se toma, se lleva, y te espera si hace falta.',
   RESURRECTION_TRIGGER:'✟ La Poción de Resurrección se activa sola — volvés a la vida.',
   FOUNTAIN_USED:'💧 La Fuente te restaura por completo — HP, poder y hambre al máximo. Después de esto, se seca.',
@@ -3262,6 +3272,20 @@ function genSurface(){
 // Gramática alternativa completa — reemplaza salas+corredores por un recursive backtracker
 // de pasillos de 1 celda, con 3-4 cámaras abiertas para respirar. Iluminación NORMAL (el
 // laberinto no necesita oscuridad, su arma es la falta de espacio de maniobra).
+// Premio del pasaje secreto (dic 2026): alijo tirado en el suelo cerca del paso — 1-2 pociones de vida, algo de oro y un pergamino.
+function placePassageCache(cells,items,traps,enemies,p,fi){
+  const cache=[];
+  for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
+    const d=Math.abs(dx)+Math.abs(dy);if(d<1||d>3)continue;
+    const c=cells[p.y+dy]?.[p.x+dx];
+    if(c&&c.t===T.FLOOR&&!c.prop&&!c.door&&!items.some(i=>i.x===p.x+dx&&i.y===p.y+dy)&&!traps.some(t=>t.x===p.x+dx&&t.y===p.y+dy)&&!enemies.some(e=>e.x===p.x+dx&&e.y===p.y+dy))cache.push({x:p.x+dx,y:p.y+dy,d});
+  }
+  cache.sort((a,b)=>a.d-b.d||Math.random()-0.5);
+  const SK=['reveal','ident','enchant','bless','teleport','scare'];
+  const loot=[{type:'potion'},{type:'gold',value:Math.max(1,Math.round((10+rnd(15+fi*8))*GOLD_MULT))},{type:'scroll',kind:SK[rnd(SK.length)]}];
+  if(Math.random()<0.5)loot.push({type:'potion'}); // 1 o 2 pociones
+  loot.forEach((it,i)=>{const q=cache[i];if(q)items.push({x:q.x,y:q.y,...it});});
+}
 function genMazeFloor(fi){
   const{w:mw,h:mh}=mazeSize(fi);
   const cells=[];
@@ -3393,7 +3417,8 @@ function genMazeFloor(fi){
     }
     if(candidates.length){
       const p=candidates[rnd(candidates.length)];
-      cells[p.y][p.x].t=T.SECRET;cells[p.y][p.x].revealed=false;
+      cells[p.y][p.x].t=T.SECRET;cells[p.y][p.x].revealed=false;cells[p.y][p.x].passage=true;
+      placePassageCache(cells,items,traps,enemies,p,fi); // mismo alijo que los pasajes de los pisos normales
     }
   }
   const torches=[]; // sin antorchas decorativas propias — el laberinto ya se ve por LOS normal
@@ -4230,7 +4255,7 @@ function genFloor(fi){
               }
             }
             cells[rcy][rcx].t=T.CHEST;cells[rcy][rcx].secretChest=true; // cofre garantizado, mejorado — se resuelve al abrir (checkTile)
-            rooms.push({x:roomX,y:roomY,w:RSZ,h:RSZ,cx:rcx,cy:rcy,isSecretRoom:true});
+            rooms.push({x:roomX,y:roomY,w:RSZ,h:RSZ,cx:rcx,cy:rcy,isSecretRoom:true,doorX,doorY});
             anchor.hasSecretRoomAdjacent=true; // el tell se dispara al entrar a ESTA sala (la del secreto aún no se descubrió)
             // 40% ítem suelto extra dentro de la sala secreta
             if(Math.random()<0.4){
@@ -4259,7 +4284,8 @@ function genFloor(fi){
     }
     if(candidates.length){
       const p=candidates[rnd(candidates.length)];
-      cells[p.y][p.x].t=T.SECRET;cells[p.y][p.x].revealed=false;
+      cells[p.y][p.x].t=T.SECRET;cells[p.y][p.x].revealed=false;cells[p.y][p.x].passage=true; // pasaje (atajo), no sala secreta
+      placePassageCache(cells,items,traps,enemies,p,fi); // premio del pasaje (dic 2026)
       // Marcar cualquier sala que tenga este pasaje en su perímetro, para el tell.
       rooms.forEach(r=>{
         const onBorder=(p.x>=r.x-1&&p.x<=r.x+r.w&&p.y>=r.y-1&&p.y<=r.y+r.h);
@@ -4331,6 +4357,25 @@ function placePlayer(fi,entry){
   // 'bottom' = entrás por la escalera de bajada (última sala, rooms[length-1]) — usado al SUBIR de piso
   const r=entry==='bottom'?fl.rooms[fl.rooms.length-1]:fl.rooms[0];
   pl.x=r.cx;pl.y=r.cy;pl.floor=fi+1;
+  // Escaleras: te deja SIEMPRE sobre la escalera real del piso (SU al bajar, SD al subir), no en el centro de una sala.
+  if(entry!=='random'&&entry!=='fall'){
+    const want=entry==='bottom'?[T.SD]:[T.SU,T.EXIT];let st=null;
+    for(let y=0;y<fl.h&&!st;y++)for(let x=0;x<fl.w;x++){if(want.includes(fl.cells[y][x].t)){st={x,y};break;}}
+    if(st){pl.x=st.x;pl.y=st.y;}
+  }
+  if(entry==='fall'){ // caída por pozo/grieta: casilla libre, lejos de escaleras, sin objetos, decoración, trampas, eventos ni puertas
+    const stairs=[];for(let y=0;y<fl.h;y++)for(let x=0;x<fl.w;x++){const t=fl.cells[y][x].t;if(t===T.SU||t===T.SD||t===T.EXIT)stairs.push({x,y});}
+    const okCell=(x,y,strict)=>{const c=fl.cells[y]?.[x];
+      if(!c||c.t!==T.FLOOR||c.prop||c.plank||c.door||c.abyss||c.hole||c.tunnel||c.wormRoom||c.keepClear||c.evChest)return false;
+      if(fl.items.some(i=>i.x===x&&i.y===y)||fl.enemies.some(e=>e.alive&&e.x===x&&e.y===y)||(fl.traps||[]).some(t=>t.x===x&&t.y===y)||(fl.events||[]).some(e=>e.x===x&&e.y===y))return false;
+      if(strict&&stairs.some(s=>Math.abs(s.x-x)+Math.abs(s.y-y)<4))return false;
+      if(strict&&(fl.enemies.some(e=>e.alive&&Math.abs(e.x-x)+Math.abs(e.y-y)<3)))return false;
+      return true;};
+    for(const strict of [true,false]){
+      const sp=[];fl.rooms.forEach(rm=>{if(rm.isSecretRoom)return;for(let y=rm.y;y<rm.y+rm.h;y++)for(let x=rm.x;x<rm.x+rm.w;x++)if(okCell(x,y,strict))sp.push({x,y});});
+      if(sp.length){const q=sp[rnd(sp.length)];pl.x=q.x;pl.y=q.y;break;}
+    }
+  }
   if(entry==='random'){ // caída por un tablón del Puente: una casilla libre cualquiera de una sala no secreta
     const sp=[];
     fl.rooms.forEach(rm=>{if(rm.isSecretRoom)return;for(let y=rm.y;y<rm.y+rm.h;y++)for(let x=rm.x;x<rm.x+rm.w;x++){
@@ -4662,10 +4707,24 @@ function placeChestEvent(fl,fi,d){
   });
   fl.events.push({id:d.id,x:chestSpots[0].x,y:chestSpots[0].y,roomIdx:pick.roomIdx,used:false,chestEvent:true,opens:0,nChests});
 }
+// ══ MIMIC ESCALADO POR ZONA (dic 2026) ══
+// Antes: 48 HP / FUE 15 fijos en todos los pisos → en Zona 1 pegaba más que un mini-jefe y mataba
+// de 2-3 golpes. Ahora la vida/daño/DEX/recompensa dependen de la zona del piso (curva validada por Monte Carlo).
+const MIMIC_ZONE=[ // por zona 1-5: hp, fuerza, destreza, xp, oro
+  {hp:28, str:8,  dex:7,  xp:40, g:25},
+  {hp:48, str:11, dex:8,  xp:60, g:35},
+  {hp:74, str:14, dex:9,  xp:80, g:45},
+  {hp:96, str:18, dex:10, xp:100,g:60},
+  {hp:130,str:21, dex:11, xp:130,g:80}];
+function makeMimic(x,y){
+  const E=ET.mimic,Z=MIMIC_ZONE[Math.max(0,Math.min(4,zoneIdx()))];
+  return {x,y,type:'mimic',hp:Z.hp,maxHp:Z.hp,alive:true,asleep:false,frozen:0,paralyzed:0,
+    guardianMul:Z.str/E.str,dexBase:Z.dex,xpBase:Z.xp,gBase:Z.g};
+}
 function spawnMimicNear(fl){
   const E=ET.mimic;let mx=pl.x,my=pl.y;
   for(const[ddx,ddy]of [[1,0],[-1,0],[0,1],[0,-1]]){const tx=pl.x+ddx,ty=pl.y+ddy;if(fl.cells[ty]?.[tx]?.t===T.FLOOR&&!fl.enemies.some(e=>e.alive&&e.x===tx&&e.y===ty)){mx=tx;my=ty;break;}}
-  const m={x:mx,y:my,type:'mimic',hp:E.hp,maxHp:E.hp,alive:true,asleep:false,frozen:0,paralyzed:0};fl.enemies.push(m);return m;
+  const m=makeMimic(mx,my);fl.enemies.push(m);return m;
 }
 // Abre un cofre de evento. Devuelve true si lo resolvió acá (el resto de checkTile no corre).
 function openEventChest(fl,cell){
@@ -5433,7 +5492,7 @@ function bridgeFall(fl,cell){ // se llama desde checkTile al quedar sobre un tab
     return;
   }
   msg(`🌉 ¡El tablón cede bajo tus botas! Caés al piso de abajo. (-${dmg} PV)`);
-  placePlayer(cur+1,'random');saveGame();
+  placePlayer(cur+1,'fall');saveGame();
 }
 // ═══ ETAPA 3i — HONGOS LUMINOSOS (Zona 2) ═══
 // Sala con 4 racimos de colores distintos (4 de 5). El color→efecto se baraja al iniciar la partida (el mapa viaja
@@ -6112,7 +6171,7 @@ function readEnchantScroll(slotKey){
   const slot=SLOTS.find(s=>s.key===slotKey);
   const item=pl[slot.key];
   if((item.mod||0)>=3){msg(TEXTS.ENCHANT_MAXED);return;}
-  pl.enchantScrolls--;
+  pl.enchantScrolls--;invSel=null;
   pl[slot.key]={...item,mod:(item.mod||0)+1};
   msg(TEXTS.READ_ENCHANT(pl[slot.key]));
   showInventory();
@@ -6224,6 +6283,7 @@ function plAtk(enemy,ranged,opts={}){
   }
   // Ataque sorpresa — enemigo dormido
   if(surprise){dmg=Math.floor(dmg*2);extra+=' 💤SORPRESA';enemy.asleep=false;}
+  if(pl._web&&pl.paralyzed>0)dmg=Math.max(1,Math.floor(dmg/2)); // atrapado en telaraña: golpeás a medio daño
   { const bm=buffMul('dmg'); if(bm!==1)dmg=Math.max(1,Math.round(dmg*bm)); } // bendición/maldición de eventos (Etapa 3)
   // Golpe crítico — 8% de probabilidad
   // Sed de Batalla (Ímpetu, nivel 3): +4% de probabilidad de crítico sobre el 8% base.
@@ -10077,7 +10137,7 @@ function resolverTrampa(trap){
       return trapHit(trapDamage(0.8,1),d=>TEXTS.TRAP_DART(d),'Murió por una trampa de dardos',col);
     case 'pit':
       msg(TEXTS.TRAP_PIT);
-      if(cur<NF-1){placePlayer(cur+1);saveGame();}
+      if(cur<NF-1){placePlayer(cur+1,'fall');saveGame();}
       return true;
     case 'teleport':
       if(trapTeleportRandom())msg(TEXTS.TRAP_TELEPORT);
@@ -10118,7 +10178,7 @@ function resolverTrampa(trap){
       pushBurst(pl.x,pl.y,col,24);
       const muerto=trapHit(trapDamage(0.7,1,['boots']),d=>TEXTS.TRAP_GRIETA(d),'Murió por la caída en una grieta helada',col);
       if(muerto)return true;
-      if(cur<NF-1){placePlayer(cur+1);saveGame();}
+      if(cur<NF-1){placePlayer(cur+1,'fall');saveGame();}
       return true;}
     case 'llamarada':
       pushBurst(pl.x,pl.y,col,30);pushRing(pl.x,pl.y,col,50);
@@ -10429,7 +10489,7 @@ function checkTile(){
       let mx=pl.x,my=pl.y;
       const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
       for(const[ddx,ddy]of dirs){const tx=pl.x+ddx,ty=pl.y+ddy;if(fl2.cells[ty]?.[tx]?.t===T.FLOOR){mx=tx;my=ty;break;}}
-      fl2.enemies.push({x:mx,y:my,type:et,hp:E.hp,maxHp:E.hp,alive:true,asleep:false,frozen:0,paralyzed:0});
+      fl2.enemies.push(makeMimic(mx,my));
       msg(TEXTS.CHEST_MIMIC);
       flash=400;flashCol='#c83020';
       return;
@@ -10453,6 +10513,10 @@ function checkTile(){
       return false;
     }
     if(it.type==='key'){pl.keys=pl.keys||[0,0,0,0,0];const z=it.zone||0;pl.keys[z]++;msg('🗝 Recogés una '+KEY_NAMES[z]+'. Abre una puerta trabada de esa zona.');flash=200;flashCol=KEY_COLS[z][0];return false;}
+    if(it.type==='scroll'){
+      const M={reveal:['revealScrolls','CHEST_REVEAL_SCROLL'],ident:['identifyScrolls','PICKUP_IDENT_SCROLL'],enchant:['enchantScrolls','CHEST_ENCHANT_SCROLL'],bless:['blessScrolls','CHEST_BLESS_SCROLL'],teleport:['teleportScrolls','CHEST_TELEPORT_SCROLL'],scare:['scareScrolls','CHEST_SCARE_SCROLL']}[it.kind]||['revealScrolls','CHEST_REVEAL_SCROLL'];
+      pl[M[0]]=(pl[M[0]]||0)+1;msg(TEXTS[M[1]]);return false;
+    }
     if(it.type==='potion'){pl.potions++;msg(TEXTS.PICKUP_POTION);unlockItem('potion');return false;}
     if(it.type==='mpotion'){if(pl.cls==='mago'){pl.manaPot=(pl.manaPot||0)+1;msg(TEXTS.PICKUP_MANA_POTION);}else msg(TEXTS.PICKUP_MANA_POTION_USELESS);unlockItem('mpotion');return false;}
     if(it.type==='firepotion'){pl.firePot++;msg(TEXTS.PICKUP_FIRE_POTION);unlockItem('firepotion');return false;}
@@ -10493,7 +10557,15 @@ function checkTile(){
 function tryMove(dx,dy){
   if(gs!==GS.PLAYING)return;
   // Paralizado o Congelado: pierde el turno por completo
-  if(pl.paralyzed>0){msg(TEXTS.PARALYZED_CANT_MOVE);endTurn();return;}
+  if(pl.paralyzed>0){
+    // Atrapado en telaraña: no podés moverte, pero sí golpear al que tenés al lado (a medio daño, ver plAtk).
+    if(pl._web&&!(pl.frozen>0)){
+      const wn=floors[cur].enemies.find(e=>e.alive&&e.x===pl.x+dx&&e.y===pl.y+dy);
+      if(wn){plAtk(wn,false);endTurn();return;}
+      msg(TEXTS.WEBBED_STUCK);endTurn();return;
+    }
+    msg(TEXTS.PARALYZED_CANT_MOVE);endTurn();return;
+  }
   if(pl.frozen>0){msg(TEXTS.FROZEN_CANT_MOVE);endTurn();return;}
   // Confundido: la dirección se randomiza
   if(pl.confused>0&&Math.random()<0.6){
@@ -10577,7 +10649,21 @@ function tryMove(dx,dy){
 // más): más simple que trackear turnos, y evita perderse el aviso para siempre por un combate.
 function checkSecretTell(){
   const fl=floors[cur];
+  { const pc=fl.cells[pl.y]?.[pl.x]; // cruzar un pasaje secreto: aclara que es un atajo y no una sala con botín
+    if(pc&&pc.t===T.SECRET&&pc.revealed&&pc.passage&&!pc.told){pc.told=true;msg(TEXTS.SECRET_PASSAGE_CROSS);} }
   const room=fl.rooms.find(r=>pl.x>=r.x&&pl.x<r.x+r.w&&pl.y>=r.y&&pl.y<r.y+r.h);
+  // Sala secreta VACÍA (sin cofre, ítems, criaturas ni eventos): una vez que te metés un poco más allá de la
+  // puerta avisa, una sola vez, que ya la habían saqueado — así nunca parece un bug.
+  if(room&&room.isSecretRoom&&!room.lootedTold){
+    const inside=room.doorX==null||Math.abs(pl.x-room.doorX)+Math.abs(pl.y-room.doorY)>=2;
+    if(inside){
+      let hay=false;
+      for(let y=room.y;y<room.y+room.h&&!hay;y++)for(let x=room.x;x<room.x+room.w;x++){const t=fl.cells[y][x].t;if(t===T.CHEST||t===T.CHEST_OPEN){hay=true;break;}}
+      const dentro=o=>o.x>=room.x&&o.x<room.x+room.w&&o.y>=room.y&&o.y<room.y+room.h;
+      if(!hay&&!fl.items.some(dentro)&&!fl.enemies.some(o=>o.alive&&dentro(o))&&!(fl.events||[]).some(dentro))msg(TEXTS.SECRET_ROOM_LOOTED);
+      room.lootedTold=true;
+    }
+  }
   if(!room||room===fl.lastRoomRef)return;
   fl.lastRoomRef=room;
   if(room.isSecretRoom)return; // ya la encontraste, no hace falta avisar de sí misma
@@ -10763,6 +10849,7 @@ function endTurn(){
   }
   // Decremento de estados alterados del jugador
   if(pl.paralyzed>0)pl.paralyzed--;
+  if(!(pl.paralyzed>0))pl._web=false;
   if(pl.frozen>0)pl.frozen--;
   if(pl.confused>0)pl.confused--;
   if(pl.feared>0)pl.feared--;
@@ -11042,14 +11129,20 @@ function endTurn(){
 // (E.ranged de arriba) o mientras huye (E.fleeThreshold). E.rangedDmg es una función
 // (fi=piso actual del jugador no hace falta, cada criatura cierra su propio rango de daño);
 // si no la define, usa un daño débil genérico. E.rangedCol tiñe el proyectil y el flash.
+// Telaraña (Arácnido / Viuda): enfriamiento propio (E.webCd turnos) y NO relanza mientras seguís atrapado.
+function webListo(e,E){return !E.rangedWeb||((e.webCd||0)<=0&&!(pl.paralyzed>0&&pl._web));}
 function fireRangedAtPlayer(e,E){
   // Arácnido Cavernario: la telaraña NO hace daño — inmoviliza 2 turnos, y recién ahí cierra
   // a melee (spec: "dispara telaraña... luego cierra a melee" — el cierre ya lo hace solo
   // el movimiento normal de tickEnemies una vez que termina la parálisis).
   if(E.rangedWeb){
-    if(!barbaroInstintoSalvaje())pl.paralyzed=Math.max(pl.paralyzed,controlDur(2));
+    e.webCd=E.webCd||2; // enfriamiento: lanza como mucho cada 2 turnos
     pushProjectile(e.x,e.y,pl.x,pl.y,E.rangedCol||'#c8d878');
-    msg(TEXTS.SPIDER_WEB);
+    if(Math.random()>=(E.webChance||0.4)){msg(TEXTS.SPIDER_WEB_MISS);return;}           // 40% Arácnido / 50% Viuda de atraparte
+    if(rollDodge(effDex(),dexEfectivaEnemigo(e,E),0)){msg(TEXTS.SPIDER_WEB_DODGE);return;} // y la esquiva (DEX) la evita
+    if(barbaroInstintoSalvaje())return;
+    const n=controlDur(2);
+    if(n>0){pl.paralyzed=Math.max(pl.paralyzed,n);pl._web=true;msg(TEXTS.SPIDER_WEB);}
     return;
   }
   const dmg=pl.godMode?0:relicUndeadDmg(Math.round((typeof E.rangedDmg==='function'?E.rangedDmg():3+rnd(4))*(e.guardianMul||1)),E); // Sello del Cruzado también cubre los ataques a distancia
@@ -11084,6 +11177,7 @@ function fireRangedAtPlayer(e,E){
 }
 function tickEnemies(fl){try{return tickEnemiesInner(fl);}finally{_tbFlyer=false;_doorPass=false;}}
 function tickEnemiesInner(fl){
+  fl.enemies.forEach(en=>{if(en.webCd>0)en.webCd--;});
   // Posiciones al INICIO del turno — para detectar si cada enemigo se movió, sin tocar la
   // lógica interna del forEach de abajo (tiene varios `return` tempranos a lo largo; agregar
   // esto adentro se saltaría en la mayoría de los casos). Se compara en un segundo pase.
@@ -11162,7 +11256,7 @@ function tickEnemiesInner(fl){
     // muerto" para el jugador — el Lich sigue siendo una amenaza mientras se aleja).
     // `!e.scared`: si ya está espantado, ese bloque de arriba ya lo manejó este turno.
     if(E.fleeThreshold&&e.hp<=e.maxHp*E.fleeThreshold&&!e.scared){
-      if(E.ranged&&dd>=2&&dd<=(E.rangedRange||E.r)&&los(e.x,e.y,pl.x,pl.y,fl.cells)&&Math.random()<(E.rangedChance||0.5)){
+      if(E.ranged&&webListo(e,E)&&dd>=2&&dd<=(E.rangedRange||E.r)&&los(e.x,e.y,pl.x,pl.y,fl.cells)&&Math.random()<(E.rangedChance||0.5)){
         fireRangedAtPlayer(e,E);return;
       }
       const fdx=-Math.sign(pl.x-e.x),fdy=-Math.sign(pl.y-e.y);
@@ -11414,7 +11508,7 @@ function tickEnemiesInner(fl){
         const dEsp=Math.max(Math.abs(e.x-esp.x),Math.abs(e.y-esp.y));
         return dEsp>=2&&dEsp<=(E.rangedRange||E.r)&&los(e.x,e.y,esp.x,esp.y,fl.cells);
       });
-      if(E.ranged&&(jugadorEnRango||espirituObjetivo)&&Math.random()<(E.rangedChance||0.5)){
+      if(E.ranged&&webListo(e,E)&&(jugadorEnRango||espirituObjetivo)&&Math.random()<(E.rangedChance||0.5)){
         if(jugadorEnRango&&espirituObjetivo){
           if(Math.random()<0.5)fireRangedAtPlayer(e,E);else fireRangedAtEspiritu(e,E,espirituObjetivo);
         }else if(jugadorEnRango)fireRangedAtPlayer(e,E);
@@ -12055,7 +12149,17 @@ function invCard(item,slotKey,equipped){
   if(item.classOnly&&CLS[item.classOnly])tags.push(`<span class="idt-tag">SOLO ${CLS[item.classOnly].n.toUpperCase()}</span>`);
   const sts=unid?['¿? propiedades ocultas']:invStatList(item);
   const stHtml=sts.map(t=>`<span class="idt-st ${/^(ATK|ALC)/.test(t)?'atk':/^DEF/.test(t)?'def':''}">${t}</span>`).join('')||'<span class="idt-st">sin bonificaciones</span>';
-  return `<div class="idt-plate" style="--rc:${col}"><span>${slot.emoji}</span></div><div class="idt-body"><div class="idt-name" style="color:${col}">${nm}</div><div class="idt-tags">${tags.join('')}</div><div class="idt-stats">${stHtml}</div>${(!unid&&item.desc)?`<div class="idt-lore">"${item.desc}"</div>`:''}</div>`;
+  return `<div class="idt-plate" style="--rc:${col}"><span>${slot.emoji}</span></div><div class="idt-body"><div class="idt-name" style="color:${col}">${nm}</div><div class="idt-tags">${tags.join('')}</div><div class="idt-stats">${stHtml}</div>${(!unid&&item.desc)?`<div class="idt-lore">"${item.desc}"</div>`:''}${invActions(item,slotKey,equipped,unid)}</div>`;
+}
+// Botones de uso de Identificación / Encantamiento en la tarjeta del objeto (la lista vieja con esos botones ya no se dibuja desde la grilla visual).
+function invActions(item,slotKey,equipped,unid){
+  let h='';const slot=SLOTS.find(x=>x.key===slotKey);
+  if(unid&&!equipped&&slot){
+    const idx=(pl[slot.invKey]||[]).indexOf(item);
+    h+=(pl.identifyScrolls||0)>0&&idx>=0?`<button class="inv-btn" onclick="identifyItem('${slotKey}',${idx})">📜 Identificar (${pl.identifyScrolls})</button>`:'<span class="inv-tag" style="color:#806090;">Necesitás un Pergamino de Identificación</span>';
+  }
+  if(equipped&&(pl.enchantScrolls||0)>0&&(item.mod||0)<3)h+=`<button class="inv-btn" onclick="readEnchantScroll('${slotKey}')">✨ Encantar (${pl.enchantScrolls})</button>`;
+  return h?`<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${h}</div>`:'';
 }
 function invEmptyCard(slotKey){
   const slot=SLOTS.find(s=>s.key===slotKey)||{emoji:'❔'};
@@ -12224,14 +12328,25 @@ function showInventory(){
     </div>${loreLine}`;
   };
   let h='';
-  const scrollRow=(label,count,fn,emoji)=>count>0
-    ?`<div class="inv-row"><span class="inv-nm">${emoji} Pergamino de ${label}</span><span class="inv-atk">x${count}</span><button class="inv-btn" onclick="${fn}()">Leer</button></div>`
+  // Una oración por pergamino: QUÉ hace al consumirse + CÓMO se usa (pedido de un jugador, dic 2026: no se entendía qué hacía cada uno).
+  const SCROLL_INFO={
+    ident:'Revela qué es un objeto ✨ o una varita sin identificar (no delata maldiciones); se usa con el botón 📜 Identificar que aparece al elegir el objeto.',
+    reveal:'Muestra todo el mapa del piso actual (y marca las puertas secretas); tocá Leer y abrí el mapa con M.',
+    bless:'Quita todas las maldiciones de tu equipo y mochila; tocá Leer para usarlo.',
+    enchant:'Sube +1 un objeto equipado (hasta +3); se usa con el botón ✨ Encantar que aparece al elegir un objeto equipado.',
+    teleport:'Te lleva a un punto al azar del piso actual (sirve para escapar); tocá Leer para usarlo.',
+    scare:'Hace huir durante 8 turnos a los enemigos que ves (los jefes son inmunes); tocá Leer con enemigos a la vista.'
+  };
+  const scrollRow=(label,count,fn,emoji,info)=>count>0
+    ?`<div class="inv-row"><span class="inv-nm">${emoji} Pergamino de ${label}</span><span class="inv-atk">x${count}</span>${fn?`<button class="inv-btn" onclick="${fn}()">Leer</button>`:'<span class="inv-tag">Se usa desde el objeto</span>'}</div><div style="font-size:9.5px;font-style:italic;color:#a8884c;padding:0 0 3px 22px;line-height:1.35;">${SCROLL_INFO[info]}</div>`
     :'';
   const scrollsHtml=[
-    scrollRow('Revelación',pl.revealScrolls||0,'readRevealScroll','📜'),
-    scrollRow('Bendición',pl.blessScrolls||0,'readBlessScroll','✨'),
-    scrollRow('Teletransporte',pl.teleportScrolls||0,'readTeleportScroll','🌀'),
-    scrollRow('Espanto',pl.scareScrolls||0,'readScareScroll','😱'),
+    scrollRow('Identificación',pl.identifyScrolls||0,'','📜','ident'),
+    scrollRow('Revelación',pl.revealScrolls||0,'readRevealScroll','📜','reveal'),
+    scrollRow('Bendición',pl.blessScrolls||0,'readBlessScroll','✨','bless'),
+    scrollRow('Encantamiento',pl.enchantScrolls||0,'','✨','enchant'),
+    scrollRow('Teletransporte',pl.teleportScrolls||0,'readTeleportScroll','🌀','teleport'),
+    scrollRow('Espanto',pl.scareScrolls||0,'readScareScroll','😱','scare'),
   ].join('');
   if(scrollsHtml)h+=`<div class="inv-sec">Pergaminos</div>${scrollsHtml}`;
   if(pl.wands.length){
@@ -12623,7 +12738,7 @@ function showBestiaryScreen(){
         ${unlocked?`<canvas id="${cid}" width="44" height="44"></canvas>`:'<span style="color:#5a4a30;font-family:Cinzel,serif;font-size:20px;">?</span>'}
       </div>
       <div class="best-name">${unlocked?name:'???'}</div>
-      ${unlocked?`<div class="best-range">${range}</div><div class="best-pips">${pips}</div><div class="best-flavor">${flavor}</div>`:''}
+      ${unlocked?`<div class="best-range">${range}</div><div class="best-pips">${pips}</div>${BEST_ABILITY[key]?`<div class="best-ability">⚔ ${BEST_ABILITY[key]}</div>`:''}<div class="best-flavor">${flavor}</div>`:''}
     </div>`;
   };
   const itemCardFor=(key)=>{
@@ -19410,7 +19525,7 @@ function iJewelry(cx,cy,magic){
 // Poción ≈ 20 cm · comida ≈ 15 cm · pieza de armadura ≈ 40–60 cm. El oro no usa escala: es una pila de monedas (drawGoldPile).
 // Armas, llaves de sello, epitafio y astilla quedan a su tamaño (arma tirada ≈ 1 m).
 const SEAL_K=0.62; // piezas de sello (llaves, sellos): más chicas que antes
-const ITEM_K={potion:[.55,4],mpotion:[.55,4],firepotion:[.55,4],parapotion:[.55,4],food:[.8,6],armor:[.78,7],helmet:[.7,5],gloves:[.7,5],shield:[.8,7],boots:[.7,5],jewelry:[.6,3]};
+const ITEM_K={scroll:[.7,5],potion:[.55,4],mpotion:[.55,4],firepotion:[.55,4],parapotion:[.55,4],food:[.8,6],armor:[.78,7],helmet:[.7,5],gloves:[.7,5],shield:[.8,7],boots:[.7,5],jewelry:[.6,3]};
 // Pila de monedas: el tamaño crece con el valor (3 monedas sueltas → montón de ~16). Posiciones deterministas por casilla.
 function drawKeyItem(sx,sy,z,mini){ // llave de color de zona, flotando con aura (mini: ícono sobre un portador)
   const C=KEY_COLS[z]||KEY_COLS[0],pu=0.6+0.4*Math.sin(animT*3),bob=Math.sin(animT*2)*1.2;
@@ -19554,6 +19669,10 @@ function drawItems(){
       drawGoldPile(sx,sy,it);
     }else if(it.type==='potion'){
       CX.fillStyle='#c03020';CX.fillRect(sx-3,sy-4,6,9);CX.fillRect(sx-2,sy-7,4,4);CX.beginPath();CX.arc(sx,sy-7,3,Math.PI,0);CX.fill();CX.fillStyle='#e04030';CX.fillRect(sx-2,sy-2,4,5);CX.strokeStyle='#ff8060';CX.lineWidth=0.8;CX.strokeRect(sx-3,sy-4,6,9);
+    }else if(it.type==='scroll'){
+      CX.fillStyle='#e6d6a2';CX.fillRect(sx-5,sy-3,10,7);CX.strokeStyle='#5a4220';CX.lineWidth=0.9;CX.strokeRect(sx-5,sy-3,10,7);
+      CX.fillStyle='#cdb77c';CX.fillRect(sx-6,sy-4,2,9);CX.fillRect(sx+4,sy-4,2,9);
+      CX.fillStyle='#a02818';CX.fillRect(sx-1,sy-3,2,7);
     }else if(it.type==='mpotion'){
       CX.fillStyle='#2050b0';CX.fillRect(sx-3,sy-4,6,9);CX.fillRect(sx-2,sy-7,4,4);CX.beginPath();CX.arc(sx,sy-7,3,Math.PI,0);CX.fill();CX.fillStyle='#4080e0';CX.fillRect(sx-2,sy-2,4,5);CX.strokeStyle='#80a0ff';CX.lineWidth=0.8;CX.strokeRect(sx-3,sy-4,6,9);
     }else if(it.type==='firepotion'){
