@@ -373,6 +373,14 @@ input:focus{border-color:#c9a227;}
 .ab-slot{width:40px;height:40px;background:rgba(10,7,4,.9);border:1px solid rgba(201,162,39,.35);border-radius:6px;
   position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:17px;}
 .ab-slot:hover{border-color:#e8c060;}
+#ab-tip{position:fixed;z-index:9999;display:none;max-width:290px;min-width:190px;padding:9px 11px 10px;pointer-events:none;
+  background:linear-gradient(160deg,#241a0e,#120c06);border:1.5px solid #c9a227;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,235,170,.12);}
+#ab-tip .t-n{font-family:'Cinzel',serif;font-weight:900;font-size:13px;color:#f0d88a;line-height:1.2;}
+#ab-tip .t-m{font-size:10.5px;color:#b8a070;margin:2px 0 6px;letter-spacing:.3px;}
+#ab-tip .t-m b{color:#e8c060;font-weight:700;}
+#ab-tip .t-d{font-size:12px;line-height:1.45;color:#eadcbc;}
+#ab-tip .t-f{font-size:10px;color:#8a7650;margin-top:7px;font-style:italic;}
+#ab-tip ul{margin:4px 0 0;padding-left:16px;font-size:11.5px;line-height:1.5;color:#eadcbc;}
 .ab-slot-num{position:absolute;top:1px;left:3px;font-family:'Cinzel',serif;font-size:7px;color:#8a6a40;}
 .ab-slot.vacio{border-style:dashed;opacity:.4;font-size:13px;color:#5a4a30;}
 .ab-slot.ab-slot-base{border-color:rgba(232,192,96,.7);background:rgba(232,192,96,.08);margin-right:8px;} /* separada visualmente de las 5 cartas — es la única, siempre disponible desde nivel 1 */
@@ -432,6 +440,7 @@ body.fr-on .ab-slot:hover{filter:brightness(1.3);}
 <canvas id="gc" width="848" height="480"></canvas>
 <div id="ov">
 <div id="action-bar" style="display:none;"></div>
+<div id="ab-tip"></div>
 
 <!-- BOOT -->
 <div class="sc on" id="s-boot" onclick="bootContinue()" style="cursor:pointer;">
@@ -561,6 +570,7 @@ body.fr-on .ab-slot:hover{filter:brightness(1.3);}
   <div style="font-size:9px;color:#a8863c;font-family:'Cinzel',serif;margin-top:10px;letter-spacing:1px;">🎥 ZOOM DE CÁMARA</div>
   <div style="display:flex;gap:5px;justify-content:center;margin-top:5px;">
     <button class="zoom-btn" data-cz="1" onclick="applyCamZoom(1)">1×</button>
+    <button class="zoom-btn" data-cz="1.25" onclick="applyCamZoom(1.25)">1,25×</button>
     <button class="zoom-btn" data-cz="1.5" onclick="applyCamZoom(1.5)">1,5×</button>
     <button class="zoom-btn" data-cz="2" onclick="applyCamZoom(2)">2×</button>
   </div>
@@ -841,6 +851,12 @@ function initWheelZoom(){
   },{passive:false});
 }
 function markCamZoomButtons(){document.querySelectorAll('[data-cz]').forEach(b=>b.classList.toggle('sel',parseFloat(b.dataset.cz)===CAM_Z));if(typeof markView3dButtons==='function')markView3dButtons();}
+// El Mago dispara a MAGO_MISSILE_RANGE (6) casillas: necesita ver al menos 7 casillas por lado para ver el impacto y el número de daño sin que se corten en el borde (zoom 1,25×).
+// Se aplica solo al jugar con Mago y NO pisa la preferencia guardada de zoom: con otras clases vuelve al zoom elegido.
+function zoomSegunClase(){
+  let pref=1.5;try{const v=parseFloat(localStorage.getItem('dgh_camzoom'));if(CAM_Z_LEVELS.includes(v))pref=v;}catch(e){}
+  setCamZoom(pl&&pl.cls==='mago'?Math.min(pref,1.25):pref);markCamZoomButtons();
+}
 function applyCamZoom(z){setCamZoom(z);try{localStorage.setItem('dgh_camzoom',String(CAM_Z));}catch(e){}markCamZoomButtons();}
 function applyZoom(id){
   wheelZoomPx=null; // un botón de preset cancela cualquier zoom fino activo
@@ -882,10 +898,10 @@ try{document.documentElement.style.setProperty('--asp',(CW/CH).toFixed(4));
 document.documentElement.style.setProperty('--abl',((PX/2)/CW*100).toFixed(2)+'%');}catch(e){}
 const FR_T=14,FR_S=14,FR_B=42,FR_SHIFT=(FR_B-FR_T)/2; // grosor del marco del mapa: arriba, lados, abajo (px lógicos)
 let FRAME_ON=true;try{if(localStorage.getItem('dgh_frame')==='0')FRAME_ON=false;}catch(e){}
-const CAM_Z_LEVELS=[1,1.5,2];
+const CAM_Z_LEVELS=[1,1.25,1.5,2];
 let CAM_Z=2,VW=11,VH=11,CAM_TX=0,CAM_TY=0;
 let CAM_NORTH=0; // filas extra que se ven al norte del héroe (el héroe baja en pantalla); 0 = centrado
-const CAM_NORTH_BY_Z={1:0,1.5:1,2:0}; // x1.5 (default): +1 fila al norte para que los gigantes no queden cortados arriba
+const CAM_NORTH_BY_Z={1:0,1.25:1,1.5:1,2:0}; // x1.5 (default): +1 fila al norte para que los gigantes no queden cortados arriba
 function setCamZoom(z){
   CAM_Z=CAM_Z_LEVELS.includes(z)?z:1.5;CAM_NORTH=CAM_NORTH_BY_Z[CAM_Z]||0;
   const hc=Math.ceil(PX/(2*CAM_Z*TL)+0.5),hr=Math.ceil(CH/(2*CAM_Z*TL)+0.5);
@@ -5766,11 +5782,12 @@ function startGame(){
     for(let y=0;y<flr.h;y++)for(let x=0;x<flr.w;x++)if(flr.cells[y][x].t===T.CHEST&&!flr.cells[y][x].evChest)eligibleChests.push(flr.cells[y][x]); // los cofres de eventos (Dos cofres / Tesoro) no pueden ser el de la Resurrección
   }
   if(eligibleChests.length>0&&Math.random()<0.10)eligibleChests[rnd(eligibleChests.length)].resurrectionChest=true;
+  zoomSegunClase();
   placePlayer(SURFACE,'start'); // la partida arranca SIEMPRE en el claro del bosque (la "ciudad"): sin combate, para prepararse
   msg(TEXTS.START_SURFACE1);
   msg(TEXTS.START_SURFACE2);
   msg(TEXTS.ENTER_DUNGEON_HINT2);
-  gs=GS.PLAYING;show(null);
+  gs=GS.PLAYING;show(null);zoomSegunClase();
   if(raf)cancelAnimationFrame(raf);lastT=performance.now();loop(lastT);
 }
 
@@ -6250,8 +6267,8 @@ function plAtk(enemy,ranged,opts={}){
   }
   let actuallyMelee=!ranged; // si el Mago se queda sin PM y cae al golpe físico, esto pasa a true
   if(pl.cls==='mago'&&ranged){
-    if(pl.res<=0){msg(TEXTS.NO_MANA_WEAK_MELEE);dmg=Math.max(1,Math.floor(pl.str/3)+r6());actuallyMelee=true;}
-    else{pl.res--;dmg=Math.max(1,Math.floor(totalInt()*0.9)+r6()+Math.floor(wAtk/2)+effMagicDmgBonus());extra=' ⚡';
+    // Proyectil básico del Mago: GRATIS (dic 2026). Antes costaba 1 PM por disparo y dejaba sin maná para los Proyectiles Mágicos (Q) y el Escudo.
+    {dmg=Math.max(1,Math.floor(totalInt()*0.9)+r6()+Math.floor(wAtk/2)+effMagicDmgBonus());extra=' ⚡';
       pushProjectile(pl.x,pl.y,enemy.x,enemy.y,'#c060ff');
     }
   }else if(pl.cls==='clerigo'&&E.undead){
@@ -7290,11 +7307,76 @@ const ABILITY_ICONS={choque_escudo:'🔰',grito_batalla:'📯',piel_acero:'🛡�
   furia_eterna:'🩸',instinto_salvaje:'🐺',legion_espiritus:'👻',
   sin_limites:'🩸',segunda_piel:'🐺',vinculo_eterno:'👻',
   ultimo_corte:'🩸',verdadera_forma:'🐺',toda_estirpe:'👻'};
+// ══ TOOLTIP DE HABILIDADES (dic 2026) ══ al pasar el mouse por una habilidad (barra de acción o panel derecho) muestra TODO lo que hace.
+const _UNIDAD_RECURSO={guerrero:'Temple',mago:'PM',clerigo:'Poder Sagrado',barbaro:'Furia'};
+function infoHabilidad(id){
+  const cls=pl.cls,un=_UNIDAD_RECURSO[cls];
+  const BASE={
+    choque_escudo:{n:'Choque de Escudo',tipo:'activa',costo:(pl.abilitiesLearned||[]).includes('mente_fria')?Math.max(1,CHOQUE_ESCUDO_COST-1):CHOQUE_ESCUDO_COST,tecla:'Q',desc:descripcionDeHabilidad('choque_escudo')},
+    proyectiles_magicos:{n:'Proyectiles Mágicos',tipo:'activa',costo:4,tecla:'Q',desc:'Lanzás proyectiles de energía a los 3 enemigos visibles más cercanos a la vez. El daño crece con tu Inteligencia y no se puede esquivar.'},
+    escudo_arcano:{ic:'🛡',n:'Escudo Arcano',tipo:'activa',costo:SHIELD_COST,tecla:'E',desc:`Te envolvés en un escudo de maná que absorbe el daño antes de tocar tu vida (8 + 80% de tu Inteligencia + 1d6 de absorción). Dura ${SHIELD_TURNS} turnos o hasta agotarse.`},
+    curacion_divina:{n:'Curación Divina',tipo:'activa',costo:1,tecla:'Q',desc:'Te curás con luz sagrada: 20 + el doble de tu Inteligencia + 3 por nivel de vida.'},
+    repeler_nomuertos:{ic:'✝',n:'Repeler No-Muertos',tipo:'activa',costo:REPELER_NOMUERTOS_COST,tecla:'E',desc:`Una onda sagrada empuja hasta ${REPELER_NOMUERTOS_DIST} casillas a todos los no-muertos a ${REPELER_NOMUERTOS_RADIO} casillas o menos. No mueve a las criaturas Grandes, Enormes ni Colosales. Necesita al menos un no-muerto cerca.`},
+    desatar_furia:{n:'Desatar Furia',tipo:'activa',costo:FURY_COST,tecla:'Q',desc:'Un barrido salvaje: golpeás con tu ataque completo a TODOS los enemigos que tengas al lado, con bonus de furia. Necesita al menos un enemigo adyacente.'}
+  };
+  if(BASE[id])return {...BASE[id],unidad:un};
+  const c=buscarCartaPorId(id);
+  if(!c)return null;
+  return {n:c.n,tipo:c.tipo,costo:c.costo||0,unidad:un,desc:c.desc};
+}
+function _abTipHtml(id,tecla){
+  if(id==='cartas'){
+    const L=(pl.abilitiesLearned||[]);
+    const lista=L.length?'<ul>'+L.map(i=>`<li>${ABILITY_ICONS[i]||'⚙'} ${nombreDeHabilidad(i)}</li>`).join('')+'</ul>':'<div class="t-d">Todavía no aprendiste ninguna carta. Ganás una nueva cada pocos niveles.</div>';
+    return `<div class="t-n">🃏 Cartas aprendidas</div><div class="t-m">Las activas se asignan a las teclas <b>1-5</b></div>${lista}<div class="t-f">Tocá V para reordenar tu barra.</div>`;
+  }
+  const i=infoHabilidad(id);if(!i)return '';
+  if(tecla&&!i.tecla)i.tecla=tecla;
+  const costo=i.tipo==='activa'?(i.costo?`Cuesta <b>${i.costo} ${i.unidad}</b>`:'<b>Sin costo</b>'):'';
+  return `<div class="t-n">${i.ic||ABILITY_ICONS[id]||'⚙'} ${i.n}</div>`+
+    `<div class="t-m">${i.tipo==='activa'?'Activa':'Pasiva'}${i.tecla?` · tecla <b>${i.tecla}</b>`:''}${costo?' · '+costo:''}</div>`+
+    `<div class="t-d">${i.desc}</div>`;
+}
+let _abTipFor=null;
+function showAbTip(id,clientX,clientY,anchorEl,tecla){
+  if(!pl||!id){hideAbTip();return;}
+  const el=document.getElementById('ab-tip');if(!el)return;
+  const _tk=id+'|'+(tecla||'');
+  if(_abTipFor!==_tk||!el.innerHTML){el.innerHTML=_abTipHtml(id,tecla);_abTipFor=_tk;}
+  if(!el.innerHTML){hideAbTip();return;}
+  el.style.display='block';
+  const w=el.offsetWidth,h=el.offsetHeight,W=window.innerWidth,H=window.innerHeight;
+  let x,y;
+  if(anchorEl){const r=anchorEl.getBoundingClientRect();x=r.left+r.width/2-w/2;y=r.top-h-10;if(y<6)y=r.bottom+10;}
+  else{x=clientX-w-16;y=clientY-h/2;if(x<6)x=clientX+18;}
+  el.style.left=Math.max(6,Math.min(W-w-6,x))+'px';el.style.top=Math.max(6,Math.min(H-h-6,y))+'px';
+}
+function hideAbTip(){const el=document.getElementById('ab-tip');if(el)el.style.display='none';_abTipFor=null;}
+let abilRects=[]; // filas de habilidades del panel derecho (coords del panel), las llena el dibujo del HUD
+CV.addEventListener('mousemove',e=>{
+  if(gs!==GS.PLAYING||!pl||!abilRects.length){if(_abTipFor!==null)hideAbTip();return;}
+  const r=CV.getBoundingClientRect();
+  const px=(e.clientX-r.left)/r.width*CW,py=(e.clientY-r.top)/r.height*CH;
+  if(px<PX){if(_abTipFor!==null)hideAbTip();return;}
+  const hx=PX+(px-PX)/HUD_S,hy=py/HUD_S;
+  const hit=abilRects.find(a=>hx>=a.x&&hx<=a.x+a.w&&hy>=a.y&&hy<=a.y+a.h);
+  if(hit)showAbTip(hit.id,e.clientX,e.clientY);else if(_abTipFor!==null)hideAbTip();
+});
+CV.addEventListener('mouseleave',hideAbTip);
+let _abBarKey='';
+(function(){const bar=document.getElementById('action-bar');if(!bar)return;
+  bar.addEventListener('mouseover',e=>{const s=e.target.closest&&e.target.closest('.ab-slot');if(s&&s.dataset.abid)showAbTip(s.dataset.abid,0,0,s,s.dataset.abkey);});
+  bar.addEventListener('mouseout',e=>{const s=e.target.closest&&e.target.closest('.ab-slot');if(s&&!(e.relatedTarget&&s.contains(e.relatedTarget)))hideAbTip();});
+})();
 function renderActionBar(){
   const el=document.getElementById('action-bar');
   if(!el)return;
-  if(gs!==GS.PLAYING||!pl){el.style.display='none';return;}
+  if(gs!==GS.PLAYING||!pl){el.style.display='none';if(_abBarKey!==''){_abBarKey='';hideAbTip();}return;}
   el.style.display='flex';
+  // La barra se rearma sólo si cambió su contenido (antes se recreaba ~9 veces por segundo, lo que rompería el tooltip al pasar el mouse)
+  const _k=pl.cls+'|'+(pl.actionBar||[]).join(',');
+  if(_k===_abBarKey&&el.children.length)return;
+  _abBarKey=_k;
   el.innerHTML='';
   // Slot de la habilidad BASE (tecla Q) — una sola, siempre presente desde el nivel 1, la
   // misma para las 4 clases (antes esta barra entera estaba oculta salvo para el Guerrero;
@@ -7305,7 +7387,7 @@ function renderActionBar(){
   const baseSlot=document.createElement('div');
   baseSlot.className='ab-slot ab-slot-base';
   baseSlot.innerHTML=`<span class="ab-slot-num">Q</span>${ABILITY_ICONS[baseAbilityId]||'⚙'}`;
-  baseSlot.onclick=()=>abilityQ();
+  baseSlot.onclick=()=>abilityQ();baseSlot.dataset.abid=baseAbilityId;
   el.appendChild(baseSlot);
   // Slot de la habilidad SECUNDARIA (tecla E) — solo Mago (Escudo Arcano) y Clérigo (Repeler
   // No-Muertos) tienen algo real ahí; para Guerrero y Bárbaro, castArcaneShield() rechaza
@@ -7317,6 +7399,8 @@ function renderActionBar(){
     eSlot.className='ab-slot ab-slot-base';
     eSlot.innerHTML=`<span class="ab-slot-num">E</span>${eIcons[pl.cls]}`;
     eSlot.onclick=()=>abilityE();
+    const eId=pl.cls==='clerigo'?'repeler_nomuertos':'escudo_arcano';
+    eSlot.dataset.abid=eId;
     el.appendChild(eSlot);
   }
   for(let i=0;i<ACTION_BAR_SIZE;i++){
@@ -7325,6 +7409,7 @@ function renderActionBar(){
     slot.className='ab-slot'+(id?'':' vacio');
     slot.innerHTML=`<span class="ab-slot-num">${i+1}</span>${id?(ABILITY_ICONS[id]||'⚙'):'+'}`;
     slot.onclick=()=>usarBarraSlot(i+1);
+    if(id){slot.dataset.abid=id;slot.dataset.abkey=String(i+1);}
     el.appendChild(slot);
   }
 }
@@ -10637,14 +10722,16 @@ function tryMove(dx,dy){
   // Mago: auto-disparo en dirección si hay enemigo en rango
   if(pl.cls==='mago'){
     let target=null;
+    const _cm=camXY(); // solo dispara a lo que se ve EN PANTALLA: dentro del encuadre, en casilla visible y a no más de MAGO_MISSILE_RANGE
     for(let d=1;d<=MAGO_MISSILE_RANGE;d++){
       const tx=pl.x+dx*d,ty=pl.y+dy*d;
       if(tx<0||tx>=fl.w||ty<0||ty>=fl.h)break;
+      if(tx-_cm.cx<0||tx-_cm.cx>=VW||ty-_cm.cy<0||ty-_cm.cy>=VH)break; // fuera del encuadre
       if(tileBlocked(fl.cells[ty]?.[tx],fl,true))break; // el proyectil pasa sobre huecos
-      const e=fl.enemies.find(e=>e.alive&&e.x===tx&&e.y===ty);
+      const e=fl.enemies.find(e=>e.alive&&!e.hidden&&e.x===tx&&e.y===ty);
       if(e&&fl.cells[ty]?.[tx]?.vis){target=e;break;}
     }
-    if(target&&pl.res>0){plAtk(target,true);endTurn();return;}
+    if(target){plAtk(target,true);endTurn();return;}
   }
   pl._fromX=pl.x;pl._fromY=pl.y;pl._ldx=dx;pl._ldy=dy;
   pl.x=nx;pl.y=ny;pl._movioEsteTurno=true;partStep(pl._fromX,pl._fromY);
@@ -12460,7 +12547,7 @@ function showControlsHelp(){
       +kRow('regla','Sin armadura','El goliath pelea a pecho descubierto: NINGUNA armadura es equipable (todas van al inventario para vender). Casco, guantes, botas y joyería sí, sin límite. Su coraza real son su CON y su HP, los más altos del juego.');
   }else if(pl.cls==='mago'){
     skills=hdr('⚡ HABILIDADES DEL MAGO — Puntos de Maná',C.col)
-      +kRow('auto','Proyectil automático — 1 PM','Al moverte hacia un enemigo visible en línea recta (rango '+MAGO_MISSILE_RANGE+'), disparás sin gastar el turno en acercarte. Sin PM, peleás cuerpo a cuerpo con daño mínimo.')
+      +kRow('auto','Proyectil automático — gratis','Al moverte hacia un enemigo que veas en pantalla, en línea recta y a '+MAGO_MISSILE_RANGE+' casillas o menos, disparás sin gastar el turno en acercarte. No cuesta PM: tu maná queda para el resto de tus habilidades.')
       +kRow('Q','Proyectiles Mágicos — 4 PM','Hasta 3 proyectiles arcanos a los 3 enemigos visibles más cercanos, daño según tu INT.')
       +kRow('E','Escudo Arcano — '+SHIELD_COST+' PM','Un muro de energía que absorbe daño entrante de CUALQUIER fuente (golpes, aliento, trampas) hasta agotarse o pasar '+SHIELD_TURNS+' turnos. Recastearlo lo refresca.')
       ;
@@ -23249,7 +23336,7 @@ function drawPl(){
   // que SÍ requiere la carta) — dejar el aura mostrándose sin la mecánica detrás sería
   // visualmente mentiroso. Ahora solo aparece si el jugador realmente tiene Sed de Sangre.
   if(pl.cls==='barbaro'&&pl.hp<pl.maxHp*0.5&&(pl.abilitiesLearned||[]).includes('sed_sangre')){const bg=CX.createRadialGradient(cx,cy,0,cx,cy,20);bg.addColorStop(0,'rgba(255,50,0,0.32)');bg.addColorStop(1,'transparent');CX.fillStyle=bg;CX.beginPath();CX.arc(cx,cy,20,0,Math.PI*2);CX.fill();}
-  if(pl.cls==='mago'&&pl.res>0){CX.strokeStyle='rgba(144,48,192,0.06)';CX.lineWidth=1;CX.beginPath();CX.arc(cx,cy,MAGO_MISSILE_RANGE*TL,0,Math.PI*2);CX.stroke();}
+  if(pl.cls==='mago'){CX.strokeStyle='rgba(144,48,192,0.10)';CX.lineWidth=1;CX.beginPath();CX.arc(cx,cy,Math.min(MAGO_MISSILE_RANGE,~~(VW/2))*TL,0,Math.PI*2);CX.stroke();}
   // Piel de Acero (Guerrero, Baluarte, nivel 3): pasiva SIEMPRE activa, sin momento de
   // disparo — en vez de un efecto puntual, un contorno metálico sutil y constante alrededor
   // del cuerpo, coherente con "la armadura te protege todo el tiempo".
@@ -24194,7 +24281,10 @@ function drawPanelRaw(){
   if(showAbil){
     let ay=abTop;
     hudSec('HABILIDADES',x0,ay+8,iw,C.col);ay+=14;
+    abilRects=[];
+    const _baseQ={guerrero:'choque_escudo',mago:'proyectiles_magicos',clerigo:'curacion_divina',barbaro:'desatar_furia'}[pl.cls],_baseE=pl.cls==='mago'?'escudo_arcano':'repeler_nomuertos';
     abil.forEach(([k,n,cost,u,extra])=>{
+      abilRects.push({x:x0,y:ay,w:iw,h:15,id:k==='Q'?_baseQ:k==='E'?_baseE:'cartas'});
       const ok=cost===null||pl.res>=cost;
       hudRR(x0,ay,iw,15,5);CX.fillStyle=hudA(C.col,ok?.16:.06);CX.fill();CX.strokeStyle=hudA(C.col,ok?.6:.22);CX.lineWidth=1;CX.stroke();
       const kw=hudKey(k,x0+3,ay+1.5,12,C.col,!ok);
@@ -24203,7 +24293,7 @@ function drawPanelRaw(){
       else if(extra)hudTxt(extra,x0+iw-6,ay+11,`9px ${HUD_M}`,hudA('#e8c060',.7),'right');
       ay+=17;
     });
-  }
+  }else abilRects=[];
   // ═══ 6 · MENSAJES ═══
   {
     hudSec('MENSAJES',x0,msgHdrY,iw,'#d6ae3c','L · historial');
