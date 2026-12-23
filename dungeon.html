@@ -548,6 +548,7 @@ body.fr-on .ab-slot:hover{filter:brightness(1.3);}
   <button class="bs" onclick="showStats()">📊 Estadísticas</button><br>
   <button class="bs" onclick="showControls()">⌨ Controles</button><br>
   <button class="bs" onclick="goBestiary()">📖 Bestiario</button><br>
+  <button class="bs" onclick="goObjetos()">🎒 Objetos y consumibles</button><br>
   <button class="bs" onclick="goHOF()">🏆 Salón de la Fama</button><br>
   <div style="font-size:9px;color:#a8863c;font-family:'Cinzel',serif;margin-top:10px;letter-spacing:1px;">🔍 TAMAÑO DE PANTALLA</div>
   <div style="display:flex;gap:5px;justify-content:center;margin-top:5px;flex-wrap:wrap;">
@@ -572,6 +573,7 @@ body.fr-on .ab-slot:hover{filter:brightness(1.3);}
   <div style="display:flex;gap:5px;justify-content:center;margin-top:5px;flex-wrap:wrap;">
     <button class="zoom-btn" id="fx-amb-btn" onclick="toggleFxAmbient()">Ambiente: sí</button>
     <button class="zoom-btn" id="fx-part-btn" onclick="toggleFxPart()">Partículas: sí</button>
+    <button class="zoom-btn" id="fx-bubble-btn" onclick="toggleBubble()">Globos de texto: sí</button>
     <button class="zoom-btn" id="fx-frame-btn" onclick="toggleFrame()">Marco: de zona</button>
     <button class="zoom-btn" id="fx-sh-btn" onclick="toggleFxShadows()">Sombras: sí</button>
     <button class="zoom-btn" id="fx-light-btn" onclick="toggleLightL1()">Luz: mejorada</button>
@@ -682,7 +684,7 @@ body.fr-on .ab-slot:hover{filter:brightness(1.3);}
 
 <!-- BESTIARIO -->
 <div class="sc" id="s-bestiary" style="min-width:min(94vw,720px);max-width:760px;max-height:90vh;">
-  <div class="ttl" style="font-size:18px;">📖 BESTIARIO DE GRIMHOLLOW</div>
+  <div class="ttl" id="best-title" style="font-size:18px;">📖 BESTIARIO DE GRIMHOLLOW</div>
   <div class="sub" id="best-progress" style="margin-bottom:4px;"></div>
   <div class="div">✦ ✧ ✦</div>
   <div id="best-body" style="width:100%;max-height:64vh;overflow-y:auto;padding:0 4px;"></div>
@@ -2690,6 +2692,7 @@ const TEXTS={
   IDENTIFY_DONE:(item)=>(`📜 El pergamino se deshace en luz: es ${item.n}${item.mod>0?' +'+item.mod:''}.`),
   NO_REVEAL_SCROLLS:'No tenés Pergaminos de Revelación.',
   READ_REVEAL:'📜 El piso entero se revela ante vos. (M para ver el mapa)',
+  READ_REVEAL_MIMIC:(n)=>(n>1?`📜 ¡La luz del pergamino desenmascara a ${n} Impostores! Algunos cofres nunca fueron cofres.`:'📜 ¡La luz del pergamino desenmascara a un Impostor! Un cofre nunca fue un cofre.'),
   NO_BLESS_SCROLLS:'No tenés Pergaminos de Bendición.',
   READ_BLESS:(n)=>(n>0?`✨ El pergamino arde y purifica: se removieron ${n} maldición(es).`:'📜 El pergamino se deshace (no tenías nada maldito).'),
   NO_ENCHANT_SCROLLS:'No tenés Pergaminos de Encantamiento.',
@@ -4442,7 +4445,7 @@ function updateFOV(){
     }
     if(los(pl.x,pl.y,mx,my,cs)){cs[my][mx].vis=true;cs[my][mx].exp=true;}
   }
-  if(peekedDarkRoom&&!peekedDarkRoom.tellShown){peekedDarkRoom.tellShown=true;msg(TEXTS.TELL_DARK_ROOM);}
+  if(peekedDarkRoom&&!peekedDarkRoom.tellShown){peekedDarkRoom.tellShown=true;say(TEXTS.TELL_DARK_ROOM);}
   if(hasBuff('vision'))shroomVisionReveal(); // Hongo violeta: el piso actual queda al descubierto mientras dure
 }
 function los(x0,y0,x1,y1,cs){
@@ -5843,9 +5846,9 @@ function spendHunger(extra){
   const whole=Math.floor(pl.hungerDebt);
   if(whole>0){pl.hunger=Math.max(0,pl.hunger-whole);pl.hungerDebt-=whole;}
   const h=pl.hunger;
-  if(before>900&&h<=900)msg(TEXTS.HUNGER_MILD);
-  else if(before>400&&h<=400)msg(TEXTS.HUNGER_SEVERE);
-  else if(before>150&&h<=150)msg(TEXTS.HUNGER_CRITICAL);
+  if(before>900&&h<=900){msg(TEXTS.HUNGER_MILD);say('Tengo hambre...','obs',true);}
+  else if(before>400&&h<=400){msg(TEXTS.HUNGER_SEVERE);say('Tengo muchísima hambre... necesito comer algo.','warn',true);}
+  else if(before>150&&h<=150){msg(TEXTS.HUNGER_CRITICAL);say('Las fuerzas me abandonan... necesito comer ya.','warn',true);}
   if(h===0&&!pl.godMode){
     pl.hp--;flash=180;flashCol='#805000';
     if(Math.random()<0.3)msg(TEXTS.HUNGER_FAINT);
@@ -6147,6 +6150,11 @@ function identifyItem(slotKey,idx){
 // se acumulan en inventario y se usan a mano — solo las 3 bendiciones de cofre instantáneas
 // (Fuerza/Maná/Reliquia) quedan como estaban. Revelación y Bendición dejan de dispararse
 // solas al abrir el cofre; ahora cargan un pergamino como cualquier otro.
+// ¿este cofre es un Mimic? Se decide UNA vez por cofre (la primera vez que algo lo consulta: abrirlo o leer un Pergamino de Revelación) y queda guardado.
+function cellEsMimic(cell){
+  if(cell.mimicFlag===undefined)cell.mimicFlag=Math.random()<(0.06+Math.min(pl.floor*0.008,0.14));
+  return cell.mimicFlag;
+}
 function readRevealScroll(){
   if((pl.revealScrolls||0)<1){msg(TEXTS.NO_REVEAL_SCROLLS);return;}
   pl.revealScrolls--;
@@ -6155,6 +6163,12 @@ function readRevealScroll(){
     if(c.t===T.SECRET&&!c.revealed)c.knownSecret=true; // sabés que hay algo — no lo abre
   }));
   msg(TEXTS.READ_REVEAL);
+  // El pergamino también desenmascara a los Mimic del piso: el cofre se rompe y queda el Impostor dormido en su lugar (se lo puede atacar por sorpresa).
+  { const fl=floors[cur];let n=0;
+    for(let y=0;y<fl.h;y++)for(let x=0;x<fl.w;x++){const c=fl.cells[y][x];
+      if(c.t===T.CHEST&&!c.secretChest&&!c.evChest&&cellEsMimic(c)&&!fl.enemies.some(e=>e.alive&&e.x===x&&e.y===y)){
+        c.t=T.FLOOR;const m=makeMimic(x,y);m.asleep=true;m.revealedMimic=true;fl.enemies.push(m);n++;}}
+    if(n)msg(TEXTS.READ_REVEAL_MIMIC(n)); }
   showInventory();
 }
 function readBlessScroll(){
@@ -10254,7 +10268,13 @@ function rollChestLoot(fl,cell){
   // Teletransporte/Espanto. El bonus de clase (Fuerza/Maná/Reliquia) se re-encuadra como
   // "bendición de cofre" instantánea — separado del roll de pergaminos, no compite con ellos.
   const scrollRoll=Math.random(),C=CHEST_LOOT_CHANCE;
-  if(scrollRoll<C.reveal){
+  // Garantía (dic 2026): si ya abriste 3 cofres sin que saliera un Pergamino de Identificación, el 4º lo da seguro.
+  const forzarIdent=(pl.cofresSinIdent||0)>=3;
+  pl.cofresSinIdent=(forzarIdent||(scrollRoll>=C.reveal&&scrollRoll<C.reveal+C.ident))?0:(pl.cofresSinIdent||0)+1;
+  if(forzarIdent){
+    pl.identifyScrolls=(pl.identifyScrolls||0)+1;
+    msg(TEXTS.PICKUP_IDENT_SCROLL);anything=true;gotNonGold=true;
+  }else if(scrollRoll<C.reveal){
     pl.revealScrolls=(pl.revealScrolls||0)+1;
     msg(TEXTS.CHEST_REVEAL_SCROLL);anything=true;gotNonGold=true;
   }else if(scrollRoll<C.reveal+C.ident){
@@ -10479,8 +10499,7 @@ function checkTile(){
     // Cofre Mimic — chance de que sea la criatura Mimic (más común en pisos profundos). Acá
     // SÍ vuelve a FLOOR (no CHEST_OPEN): nunca fue un cofre real, la ilusión se rompe y no
     // debería dejar un mueble "abierto" de un objeto que nunca existió.
-    const mimicChance=0.06+Math.min(pl.floor*0.008,0.14);
-    if(Math.random()<mimicChance){
+    if(cellEsMimic(cell)){
       cell.t=T.FLOOR;
       const et='mimic';
       const E=ET[et];
@@ -10515,7 +10534,7 @@ function checkTile(){
     if(it.type==='key'){pl.keys=pl.keys||[0,0,0,0,0];const z=it.zone||0;pl.keys[z]++;msg('🗝 Recogés una '+KEY_NAMES[z]+'. Abre una puerta trabada de esa zona.');flash=200;flashCol=KEY_COLS[z][0];return false;}
     if(it.type==='scroll'){
       const M={reveal:['revealScrolls','CHEST_REVEAL_SCROLL'],ident:['identifyScrolls','PICKUP_IDENT_SCROLL'],enchant:['enchantScrolls','CHEST_ENCHANT_SCROLL'],bless:['blessScrolls','CHEST_BLESS_SCROLL'],teleport:['teleportScrolls','CHEST_TELEPORT_SCROLL'],scare:['scareScrolls','CHEST_SCARE_SCROLL']}[it.kind]||['revealScrolls','CHEST_REVEAL_SCROLL'];
-      pl[M[0]]=(pl[M[0]]||0)+1;msg(TEXTS[M[1]]);return false;
+      pl[M[0]]=(pl[M[0]]||0)+1;if(it.kind==='ident')pl.cofresSinIdent=0;msg(TEXTS[M[1]]);return false;
     }
     if(it.type==='potion'){pl.potions++;msg(TEXTS.PICKUP_POTION);unlockItem('potion');return false;}
     if(it.type==='mpotion'){if(pl.cls==='mago'){pl.manaPot=(pl.manaPot||0)+1;msg(TEXTS.PICKUP_MANA_POTION);}else msg(TEXTS.PICKUP_MANA_POTION_USELESS);unlockItem('mpotion');return false;}
@@ -10650,7 +10669,7 @@ function tryMove(dx,dy){
 function checkSecretTell(){
   const fl=floors[cur];
   { const pc=fl.cells[pl.y]?.[pl.x]; // cruzar un pasaje secreto: aclara que es un atajo y no una sala con botín
-    if(pc&&pc.t===T.SECRET&&pc.revealed&&pc.passage&&!pc.told){pc.told=true;msg(TEXTS.SECRET_PASSAGE_CROSS);} }
+    if(pc&&pc.t===T.SECRET&&pc.revealed&&pc.passage&&!pc.told){pc.told=true;say(TEXTS.SECRET_PASSAGE_CROSS);} }
   const room=fl.rooms.find(r=>pl.x>=r.x&&pl.x<r.x+r.w&&pl.y>=r.y&&pl.y<r.y+r.h);
   // Sala secreta VACÍA (sin cofre, ítems, criaturas ni eventos): una vez que te metés un poco más allá de la
   // puerta avisa, una sola vez, que ya la habían saqueado — así nunca parece un bug.
@@ -10660,15 +10679,20 @@ function checkSecretTell(){
       let hay=false;
       for(let y=room.y;y<room.y+room.h&&!hay;y++)for(let x=room.x;x<room.x+room.w;x++){const t=fl.cells[y][x].t;if(t===T.CHEST||t===T.CHEST_OPEN){hay=true;break;}}
       const dentro=o=>o.x>=room.x&&o.x<room.x+room.w&&o.y>=room.y&&o.y<room.y+room.h;
-      if(!hay&&!fl.items.some(dentro)&&!fl.enemies.some(o=>o.alive&&dentro(o))&&!(fl.events||[]).some(dentro))msg(TEXTS.SECRET_ROOM_LOOTED);
+      if(!hay&&!fl.items.some(dentro)&&!fl.enemies.some(o=>o.alive&&dentro(o))&&!(fl.events||[]).some(dentro))say(TEXTS.SECRET_ROOM_LOOTED);
       room.lootedTold=true;
     }
   }
   if(!room||room===fl.lastRoomRef)return;
   fl.lastRoomRef=room;
+  // sala con muertos vivientes: el héroe lo huele antes de verlos (una vez por sala)
+  if(!room.smellTold&&!room.isSecretRoom){
+    const dentro=o=>o.x>=room.x&&o.x<room.x+room.w&&o.y>=room.y&&o.y<room.y+room.h;
+    if(fl.enemies.some(o=>o.alive&&ET[o.type]&&ET[o.type].undead&&dentro(o))){room.smellTold=true;say('Esto huele a putrefacción...');}
+  }
   if(room.isSecretRoom)return; // ya la encontraste, no hace falta avisar de sí misma
-  if(room.hasSecretRoomAdjacent)msg(TEXTS.TELL_SECRET_ROOM);
-  else if(room.hasSecretPassageAdjacent)msg(TEXTS.TELL_SECRET_PASSAGE);
+  if(room.hasSecretRoomAdjacent)say(TEXTS.TELL_SECRET_ROOM);
+  else if(room.hasSecretPassageAdjacent)say(TEXTS.TELL_SECRET_PASSAGE);
 }
 // Fuente Curativa (jul 2026, Director: "que actúe cuando se acerque a una casilla adyacente,
 // pero que nunca pueda caminar sobre la misma casilla de la Fuente"). Ya no se pisa — es un
@@ -10724,8 +10748,40 @@ function spawnEscapeWave(){
     flash=250;flashCol='#6a1090';
   }
 }
+// Pensamientos del héroe (dic 2026): pistas en globo, sin revelar posiciones ni qué hay exactamente — solo tensión.
+function heroThoughts(){
+  if(!pl||gs!==GS.PLAYING||cur===SURFACE)return;
+  const fl=floors[cur];if(!fl||!fl.enemies)return;
+  // vida baja (se rearma al recuperarte)
+  const f=pl.hp/pl.maxHp;
+  if(f<=0.3){if(!pl._tDebil){pl._tDebil=true;say('Me siento débil...','warn');}}else if(f>0.5)pl._tDebil=false;
+  // trampa oculta cerca: sólo "algo suena hueco", sin decir dónde (50% la primera vez que te acercás, y no más de una pista cada 10 turnos)
+  pl._tTrampaCd=Math.max(0,(pl._tTrampaCd||0)-1);
+  if(pl._tTrampaCd<=0&&fl.traps){
+    for(const t of fl.traps){
+      if(t.revealed||t.hinted)continue;
+      if(Math.abs(t.x-pl.x)+Math.abs(t.y-pl.y)<=2){
+        t.hinted=true;
+        if(Math.random()<0.5){say('El suelo suena hueco bajo mis botas...','warn');pl._tTrampaCd=10;}
+        break;
+      }
+    }
+  }
+  // algo peligroso (boss / mini boss / amenaza ≥4) despierto y cerca pero fuera de tu vista: una sola vez por piso
+  if(pl._tAcechoPiso!==cur){
+    for(const e of fl.enemies){
+      if(!e.alive||e.asleep||e.isDecoy)continue;
+      const E=ET[e.type];if(!E)continue;
+      const peligroso=E.boss||E.miniBoss||((BESTIARY_INFO[e.type]||{}).threat>=4);
+      if(!peligroso)continue;
+      if(Math.max(Math.abs(e.x-pl.x),Math.abs(e.y-pl.y))>9||cellSeen(e.x,e.y))continue;
+      pl._tAcechoPiso=cur;say('Algo me observa desde las sombras...','warn');break;
+    }
+  }
+}
 function endTurn(){
   if(gs!==GS.PLAYING)return;
+  heroThoughts();
   if(pl)pl.turnsPlayed=(pl.turnsPlayed||0)+1; // turnos jugados: se guarda en el registro del Salón de la Fama
   sweepKeyCarriers();
   // Sentencia (Clérigo, Juicio, nivel 18): si el jugador decide moverse (u otra acción)
@@ -12720,12 +12776,14 @@ function renderHOF(){
 // ══════════════════════════════════════════════════════════════════
 let bestCanvasQueue=[]; // {id, drawFn} — se redibujan cada frame mientras la pantalla está abierta
 function goBestiary(){if(!pl)return;gs=GS.BESTIARY;showBestiaryScreen();}
+function goObjetos(){if(!pl)return;gs=GS.BESTIARY;showBestiaryScreen('items');} // mismo marco que el Bestiario, pero un apartado aparte solo de objetos
 function closeBestiary(){
   if(pl&&floors.length){resume();gs=GS.PLAYING;}
   else{show('s-title');gs=GS.TITLE;}
 }
-function showBestiaryScreen(){
+function showBestiaryScreen(mode){
   const body=document.getElementById('best-body');
+  const soloObjetos=mode==='items';
   bestCanvasQueue=[];
   let cidSeq=0;
   const cardFor=(key,name,range,threat,flavor,ringColor)=>{
@@ -12763,7 +12821,7 @@ function showBestiaryScreen(){
     ['RUINAS ARCANAS PROFUNDAS · PISOS 25–31',['medusa','grifo','jabberwock','urvile','aparicion_arcana','guardian_runas','nigromante']]
   ];
   let h='';
-  tiers.forEach(([title,keys])=>{
+  if(!soloObjetos)tiers.forEach(([title,keys])=>{
     h+=`<div class="best-section">${title}</div><div class="best-grid">`;
     keys.forEach(k=>{
       const info=BESTIARY_INFO[k];
@@ -12796,19 +12854,23 @@ function showBestiaryScreen(){
   h+=`<div class="best-section">EL GUARDIÁN FINAL · PISO 32</div><div class="best-grid">`;
   h+=cardFor('dragon_dorado',ET.dragon_dorado.n,BESTIARY_INFO.dragon_dorado.range,BESTIARY_INFO.dragon_dorado.threat,BESTIARY_INFO.dragon_dorado.flavor,'#e0602a');
   h+='</div>';
-  // Items
-  h+=`<div class="best-section">OBJETOS Y CONSUMIBLES</div><div class="best-grid">`;
-  ['gold','potion','mpotion','firepotion','parapotion','food','weapon','armor','helmet','gloves','shield','boots','jewelry','amulet'].forEach(k=>{
-    h+=itemCardFor(k);
-  });
-  h+='</div>';
+  // Objetos: apartado aparte (menú → "Objetos y consumibles"), ya no dentro del Bestiario de criaturas
+  if(soloObjetos){
+    h='';bestCanvasQueue=[];
+    h+=`<div class="best-section">OBJETOS Y CONSUMIBLES</div><div class="best-grid">`;
+    ['gold','potion','mpotion','firepotion','parapotion','food','weapon','armor','helmet','gloves','shield','boots','jewelry','amulet'].forEach(k=>{
+      h+=itemCardFor(k);
+    });
+    h+='</div>';
+  }
 
   body.innerHTML=h;
   const totalCreatures=Object.keys(BESTIARY_INFO).length;
   const gotCreatures=pl&&pl.bestiary?Object.keys(pl.bestiary.creatures).length:0;
   const totalItems=Object.keys(ITEM_INFO).length;
   const gotItems=pl&&pl.bestiary?Object.keys(pl.bestiary.items).length:0;
-  document.getElementById('best-progress').textContent=`${pl.name} ha registrado: ${gotCreatures}/${totalCreatures} criaturas · ${gotItems}/${totalItems} objetos — este saber muere con vos`;
+  document.getElementById('best-title').textContent=soloObjetos?'🎒 OBJETOS Y CONSUMIBLES':'📖 BESTIARIO DE GRIMHOLLOW';
+  document.getElementById('best-progress').textContent=soloObjetos?`${pl.name} ha registrado: ${gotItems}/${totalItems} objetos — este saber muere con vos`:`${pl.name} ha registrado: ${gotCreatures}/${totalCreatures} criaturas — este saber muere con vos`;
   show('s-bestiary');
   renderBestiaryCanvases();
 }
@@ -13836,6 +13898,7 @@ function draw(){
   if(VIEW3D){drawAmbientFx(0,_torches3d);if(cur===SURFACE)drawForestLight(_torches3d);else drawLighting(_torches3d);drawAmbientFx(1,_torches3d);} // niebla/nieve (bajo la oscuridad) → luz → partículas que brillan (encima)
   drawVFX();
   drawFloatTexts();
+  drawSpeech();
   CX.restore();
   if(hasBuff('halluc')){const hp=0.5+0.5*Math.sin(animT*1.7);CX.fillStyle=`rgba(255,70,120,${0.05+0.05*hp})`;CX.fillRect(0,0,PX,CH);} // Hongo rojo: tinte pulsante
   if(FRAME_ON)drawFrameMap(VIEW3D?_torches3d:null);
@@ -16111,6 +16174,67 @@ function drawVFX(){
 // Números flotantes (dic 2026) — referencia: Diablo / Darkest Dungeon. Cifra sobria en serif (Cinzel), contorno oscuro,
 // "pop" de entrada que se asienta, ascenso con freno suave y desvanecido al final. Crítico (#ffe020): dorado y algo mayor.
 // Daño = solo la cifra (sin "-"); curación conserva "+"; textos de estado (¡OXIDADO!, ☠…) van más chicos y sin pop.
+// ══ GLOBOS DE DIÁLOGO DEL HÉROE (dic 2026) ══
+// say(texto): lo que el personaje percibe/piensa aparece en un globo grande sobre su cabeza (además de quedar en el registro de mensajes).
+// Cola: uno a la vez, dura según el largo del texto. kind: 'obs' (pergamino) · 'warn' (rojizo, peligro).
+let FX_BUBBLE=true;try{if(localStorage.getItem('dgh_bubble')==='0')FX_BUBBLE=false;}catch(e){}
+function toggleBubble(){FX_BUBBLE=!FX_BUBBLE;if(!FX_BUBBLE){SPEECH.length=0;}try{localStorage.setItem('dgh_bubble',FX_BUBBLE?'1':'0');}catch(e){}markBubbleButton();}
+function markBubbleButton(){const b=document.getElementById('fx-bubble-btn');if(b){b.textContent='Globos de texto: '+(FX_BUBBLE?'sí':'no');b.classList.toggle('sel',!!FX_BUBBLE);}}
+const SPEECH=[];let _spCur=null;
+function say(txt,kind,soloGlobo){
+  if(!soloGlobo)msg(txt); // por defecto queda también en el registro (soloGlobo=true: el registro ya tiene su propio mensaje)
+  if(!FX_BUBBLE)return;
+  const clean=String(txt).replace(/^[^\p{L}¡¿"'(]+/u,'').trim(); // sin el emoji/símbolo inicial: el globo ya es la marca
+  if(!clean)return;
+  if(_spCur&&_spCur.txt===clean)return;
+  if(SPEECH.some(q=>q.txt===clean))return;
+  SPEECH.push({txt:clean,kind:kind||'obs',dur:Math.min(7.5,2.2+clean.length*0.055)});
+  if(SPEECH.length>3)SPEECH.shift();
+}
+function drawSpeech(){
+  if(!FX_BUBBLE||!pl)return;
+  const now=performance.now()/1000;
+  if(!_spCur&&SPEECH.length){_spCur=SPEECH.shift();_spCur.t0=now;}
+  if(!_spCur)return;
+  const b=_spCur,age=now-b.t0;
+  if(age>=b.dur){_spCur=null;return;}
+  const camX=pl.x-~~(VW/2),camY=pl.y-~~(VH/2);
+  const hx=(pl.x-camX)*TL+TL/2,hy=(pl.y-camY)*TL;
+  const fin=Math.min(1,age/0.18),fout=Math.min(1,(b.dur-age)/0.35);
+  const a=Math.min(fin,fout),pop=1+0.12*Math.max(0,1-age/0.18);
+  const S=0.6; // tamaño final del globo (60% del diseño original)
+  const FS=11,LH=14,PADX=8,PADY=6,MAXW=190;
+  CX.save();
+  CX.font=`italic 600 ${FS}px Georgia,"Times New Roman",serif`;
+  const words=b.txt.split(' ');const lines=[];let ln='';
+  for(const w of words){const t=ln?ln+' '+w:w;if(CX.measureText(t).width>MAXW-2*PADX&&ln){lines.push(ln);ln=w;}else ln=t;}
+  if(ln)lines.push(ln);
+  const tw=Math.max(...lines.map(l=>CX.measureText(l).width));
+  const W=Math.ceil(tw+2*PADX),H=lines.length*LH+2*PADY,TAIL=7;
+  // punta de la cola: justo sobre la cabeza del héroe, a una distancia corta pero holgada
+  const tipY=hy-TL*0.62;
+  const ax=Math.max(4+W*S/2,Math.min(VW*TL-4-W*S/2,hx)); // centro del globo, sin salirse del mapa
+  const tipYc=Math.max(4+(H+TAIL)*S,tipY);
+  const bx=Math.round(ax-W/2),by=Math.round(tipYc-TAIL-H);
+  const warn=b.kind==='warn';
+  CX.globalAlpha=a;
+  CX.translate(ax,tipYc);CX.scale(S*pop,S*pop);CX.translate(-ax,-tipYc); // escala desde la punta: el pop nace en la cabeza
+  const tx=Math.max(bx+10,Math.min(bx+W-10,ax+(hx-ax)/S)); // la cola sigue al héroe aunque el globo se haya corrido
+  CX.fillStyle='rgba(0,0,0,0.28)';CX.beginPath();CX.roundRect?CX.roundRect(bx+2,by+3,W,H,7):CX.rect(bx+2,by+3,W,H);CX.fill();
+  const g=CX.createLinearGradient(bx,by,bx+W*0.6,by+H);
+  if(warn){g.addColorStop(0,'#fde0d0');g.addColorStop(1,'#e8a890');}else{g.addColorStop(0,'#fbf1d2');g.addColorStop(1,'#e6d09a');}
+  CX.lineJoin='round';CX.fillStyle=g;CX.strokeStyle='#2a1a0a';CX.lineWidth=1.8/S*0.6+0.4; // contorno que no se afina al reducir
+  CX.beginPath();
+  if(CX.roundRect)CX.roundRect(bx,by,W,H,7);else CX.rect(bx,by,W,H);
+  CX.fill();CX.stroke();
+  CX.beginPath();CX.moveTo(tx-5,by+H-0.5);CX.lineTo(tx,by+H+TAIL);CX.lineTo(tx+5,by+H-0.5);CX.closePath();CX.fill();
+  CX.beginPath();CX.moveTo(tx-5,by+H);CX.lineTo(tx,by+H+TAIL);CX.lineTo(tx+5,by+H);CX.stroke();
+  CX.fillStyle=g;CX.fillRect(tx-4,by+H-2,8,3);
+  CX.strokeStyle='rgba(255,255,255,0.5)';CX.lineWidth=1;CX.beginPath();CX.moveTo(bx+7,by+1.5);CX.lineTo(bx+W-7,by+1.5);CX.stroke();
+  CX.fillStyle=warn?'#4a1408':'#2e1c08';CX.textAlign='center';CX.textBaseline='middle';
+  lines.forEach((l,i)=>CX.fillText(l,bx+W/2,by+PADY+LH*i+LH/2+0.5));
+  CX.restore();
+}
 function drawFloatTexts(){
   const dt=0.016;
   floatTexts=floatTexts.filter(f=>{
@@ -16319,7 +16443,7 @@ function applyView3d(on){VIEW3D=!!on;try{localStorage.setItem('dgh_view3d',VIEW3
 function markView3dButtons(){document.querySelectorAll('[data-v3]').forEach(b=>b.classList.toggle('sel',(b.dataset.v3==='1')===VIEW3D));}
 // Opciones de efectos (dic 2026): se guardan por separado y se leen al arrancar (ver tras PROP_SHADOWS)
 function markFxButtons(){
-  markLightButtons();markPartButton();markFrameButton();
+  markLightButtons();markPartButton();markFrameButton();markBubbleButton();
   const a=document.getElementById('fx-amb-btn'),b=document.getElementById('fx-sh-btn');
   if(a){a.textContent='Ambiente: '+(FX_AMBIENT?'sí':'no');a.classList.toggle('sel',!!FX_AMBIENT);}
   if(b){b.textContent='Sombras: '+(PROP_SHADOWS?'sí':'no');b.classList.toggle('sel',!!PROP_SHADOWS);}
