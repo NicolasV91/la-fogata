@@ -367,6 +367,26 @@ input:focus{border-color:#c9a227;}
 .acard[data-camino="baluarte"]{--cc:#5a9fd0;}
 .acard[data-camino="disciplina"]{--cc:#c9a227;}
 .acard[data-camino="impetu"]{--cc:#d1442c;}
+.acard[data-camino="vigilia"]{--cc:#e0b050;}.acard[data-camino="juicio"]{--cc:#f0e0a0;}.acard[data-camino="comunion"]{--cc:#6fc0a0;}
+.acard[data-camino="cataclismo"]{--cc:#e8602c;}.acard[data-camino="graviturgia"]{--cc:#9a70d8;}.acard[data-camino="cronurgia"]{--cc:#50b8d8;}
+.acard[data-camino="frenesi"]{--cc:#c83030;}.acard[data-camino="bestia"]{--cc:#a0803c;}.acard[data-camino="ancestral"]{--cc:#78a8c0;}
+.acard[data-camino="innata"]{--cc:#e8c060;}
+/* Mazo de cartas (tecla H): activas y pasivas, una al lado de la otra */
+#s-cartas{max-width:1180px;width:96vw;}
+.mz-sec{width:100%;margin-top:14px;}
+.mz-h{font-family:'Cinzel',serif;font-weight:900;font-size:12px;letter-spacing:3px;color:#e8c060;text-align:left;padding:0 4px 6px;border-bottom:1px solid rgba(201,162,39,.25);margin-bottom:10px;}
+.mz-h small{font-weight:400;letter-spacing:1px;color:#8a7550;font-size:10px;margin-left:8px;}
+.mz-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-start;}
+.acard.mini{width:168px;cursor:default;padding-bottom:12px;}
+.acard.mini:hover{transform:translateY(-3px);}
+.acard.mini .acard-camino{padding-top:2px;font-size:8px;}
+.acard.mini .acard-nombre{font-size:13px;}
+.acard.mini .acard-desc{font-size:10px;min-height:0;padding:8px 10px 0;}
+.mz-ico{font-size:24px;margin-top:6px;}
+.mz-top{height:26px;padding-top:7px;box-sizing:border-box;}
+.mz-slot{display:inline-block;font-family:'Cinzel',serif;font-weight:900;font-size:10px;color:#1a1208;background:#e8c060;border-radius:4px;padding:1px 6px;}
+.mz-slot.off{background:rgba(201,162,39,.18);color:#a8863c;font-weight:700;}
+.mz-vacio{font-size:11px;font-style:italic;color:#8a7550;padding:8px 4px;}
 
 /* ── BARRA DE ACCIÓN (5 slots, teclas 1-5) ── */
 #action-bar{position:absolute;bottom:6px;left:var(--abl,33.96%);transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto;z-index:5;}
@@ -528,6 +548,17 @@ body.fr-on .ab-slot:hover{filter:brightness(1.3);}
   <div id="abm-barra" style="display:flex;gap:8px;justify-content:center;margin-top:20px;"></div>
   <div style="margin-top:16px;">
     <button class="bs" onclick="show('s-pause')">← Volver</button>
+  </div>
+</div>
+
+<!-- MAZO DE CARTAS (tecla H) -->
+<div class="sc" id="s-cartas">
+  <div class="ttl" style="font-size:16px;">🃏 MAZO DE CARTAS</div>
+  <div class="sub" id="mz-sub" style="margin-top:2px;"></div>
+  <div id="mz-body" style="width:100%;"></div>
+  <div style="margin-top:14px;display:flex;gap:10px;justify-content:center;">
+    <button class="bs" onclick="cerrarMazoCartas();renderPanelGestionBarra();">Reordenar barra (V)</button>
+    <button class="bs" onclick="cerrarMazoCartas()">← Volver (H / ESC)</button>
   </div>
 </div>
 
@@ -775,7 +806,8 @@ body.fr-on .ab-slot:hover{filter:brightness(1.3);}
   <button class="tcb" data-k="Tab" data-close="1">📊<small>stats</small></button>
   <button class="tcb" data-k="Escape" data-close="1">⏸<small>menú</small></button>
   <div class="sec">EXTRAS</div>
-  <button class="tcb" data-k="KeyV" data-close="1">🃏<small>barra cartas</small></button>
+  <button class="tcb" data-k="KeyH" data-close="1">🃏<small>mazo cartas</small></button>
+  <button class="tcb" data-k="KeyV" data-close="1">🎴<small>reordenar</small></button>
   <button class="tcb" data-k="KeyL" data-close="1">📜<small>mensajes</small></button>
   <div class="sec">BARRA DE CARTAS</div>
   <button class="tcb" data-k="Digit1" data-close="1">1</button><button class="tcb" data-k="Digit2" data-close="1">2</button><button class="tcb" data-k="Digit3" data-close="1">3</button><button class="tcb" data-k="Digit4" data-close="1">4</button>
@@ -1638,7 +1670,7 @@ const GOLD_MULT=0.25; // Recorte de oro (Director, jul 2026): -75% en TODA gener
 // R-005: enum de game states. Los VALORES siguen siendo los mismos strings de
 // siempre (así nada externo cambia); lo que gana el motor es que un typo en el
 // nombre del estado ahora es un ReferenceError ruidoso en vez de un bug mudo.
-const GS={TITLE:'title',PLAYING:'playing',PAUSED:'paused',DEAD:'dead',WIN:'win',SHOP:'shop',INVENTORY:'inventory',MINIMAP:'minimap',MSGLOG:'msglog',DEV:'dev',BESTIARY:'bestiary',STATS_PAUSE:'stats_pause',CONTROLS:'controls',ABILITY_CHOICE:'ability_choice',EVENT:'event'};
+const GS={TITLE:'title',PLAYING:'playing',PAUSED:'paused',DEAD:'dead',WIN:'win',SHOP:'shop',INVENTORY:'inventory',MINIMAP:'minimap',MSGLOG:'msglog',DEV:'dev',BESTIARY:'bestiary',STATS_PAUSE:'stats_pause',CONTROLS:'controls',ABILITY_CHOICE:'ability_choice',EVENT:'event',CARTAS:'cartas'};
 // ════════════════════════════════════════════════════════════════════
 
 // La Puerta Dorada bloquea como una pared MIENTRAS esté cerrada (fl.doorOpen===false).
@@ -2004,6 +2036,7 @@ const CLS={
 
 // ── ENEMIES ───────────────────────────────────────────────────────────
 const ET={
+  anguila:{n:'Anguila del Cieno',hp:28,str:6,dex:9,xp:20,g:2,r:5,undead:false,aquatic:true}, // Evento Marea creciente (Zona 2): solo nada en casillas inundadas
   gusano_excavador:{n:'Gusano Excavador',hp:44,str:8,dex:5,xp:36,g:10,r:4,undead:false,wormBurrower:true}, // Evento Hueco del Gusano (Zona 1)
   caballero_piedra:{n:'Caballero de Piedra',hp:45,str:7,dex:4,xp:30,g:8,r:5,undead:false,mindless:true,hugeSize:true,stoneKnight:true}, // Evento Estatua viviente (nov 2026): HP/daño/armadura se fijan por zona al despertar
   reflejo_escarcha:{n:'Reflejo de Escarcha',hp:30,str:10,dex:8,xp:40,g:12,r:6,undead:false,mindless:true,frostReflection:true}, // Evento Espejo de escarcha (Zona 3): HP/daño/DEX/armadura se calculan al nacer (70% del jugador)
@@ -2207,6 +2240,7 @@ const BESTIARY_INFO={
   golem_turba:{range:'Guardián del Sello · Zona 2',threat:3,flavor:'El pantano lo amasó con raíces y huesos de ciervo. Huele a tumba mojada.'},
   golem_hielo:{range:'Guardián del Sello · Zona 3',threat:4,flavor:'Un bloque de la glaciar con forma de hombre. No siente el frío; lo reparte.'},
   golem_hierro:{range:'Guardián del Sello · Zona 4',threat:4,flavor:'Forjado en la Fragua y templado en brasas. Las costuras todavía brillan.'},
+  anguila:{range:'Evento · Marea creciente',threat:2,flavor:'Vive en el cieno de lo que alguna vez fue un canal. Solo se deja ver cuando ya la tenés al lado.'},
   gusano_excavador:{range:'Evento · Hueco del Gusano',threat:2,flavor:'Excavó su propia cámara y quedó dormido sobre lo que guardaba. Despierta de mal humor.'},
   reflejo_escarcha:{range:'Evento · Espejo de escarcha',threat:3,flavor:'Tu propia imagen, pálida y sin equipo, que salió del hielo. Pega como vos, pero sin nada de lo que te hace fuerte. Le falta, también, la prisa de querer vivir.'},
   caballero_piedra:{range:'Evento · Estatua viviente',threat:3,flavor:'Una estatua que nadie talló para pelear. Cada golpe que recibe se pierde en la piedra; solo despierta si tocás lo que custodia.'},
@@ -2216,7 +2250,7 @@ const BESTIARY_INFO={
   dragon_dorado:{range:'Piso 32',threat:5,flavor:'Guardián final de Grimhollow. Su aliento no perdona errores.'}
 };
 // Qué HACE cada criatura (se muestra en el Bestiario al derrotarla). Solo habilidades — nunca vida, daño ni números.
-const BEST_ABILITY={"gusano_excavador": "Surge de la tierra para custodiar lo que esconde.","caballero_piedra": "Una estatua animada: no siente ni teme, solo defiende lo suyo.","reflejo_escarcha": "Imita tu forma desde el espejo. No tiene mente: solo ataca.","ratag": "Sin habilidades: pelea cuerpo a cuerpo.","emu": "Sin habilidades: pelea cuerpo a cuerpo.","kobold": "Sin habilidades: pelea cuerpo a cuerpo.","goblin": "Sin habilidades: pelea cuerpo a cuerpo.","esqueleto": "Muerto viviente: sin habilidades especiales.","cascabel": "Su mordida te drena Fuerza.","hobgoblin": "Sin habilidades: pelea cuerpo a cuerpo.","zombi": "Muerto viviente: sin habilidades especiales.","gnoll": "Sin habilidades: pelea cuerpo a cuerpo.","duende": "Te roba oro al golpearte.","orco": "Sin habilidades: pelea cuerpo a cuerpo.","direwolf": "Sus mordidas te hacen sangrar.","aquator": "Su toque oxida tu armadura.","espectro": "Incorpóreo y volador: atraviesa lo que lo rodea.","ojo": "Su mirada te paraliza al golpear.","hielo": "Su toque te congela.","ogro": "Enorme, golpea con mucha fuerza.","oso_polar": "Sus zarpazos te hacen sangrar.","centauro": "Enorme: golpea con fuerza.","ninfa": "Te roba un encantamiento y es muy esquiva.","troll": "Enorme y de vitalidad excepcional.","vampiro": "Criatura de la noche de vitalidad excepcional.","medusa": "Su mirada te confunde.","lich": "Lanza hechizos a distancia, levanta muertos y huye si lo hieren de gravedad.","grifo": "Vuela, se regenera y sus garras te hacen sangrar.","jabberwock": "Casi siempre duerme. Si despierta, sus heridas sangran mucho y no puede ser desterrado.","urvile": "Una mole enorme que golpea con furia.","sapo_gigante": "Su mordida puede envenenarte.","grick": "Se oculta y te embosca antes de que lo veas.","sanguijuela": "Se te pega al cuerpo y no te suelta mientras te va drenando.","lagarto_hombre": "Sus golpes pueden empujarte hacia atrás.","armadura_animada": "Su placa absorbe buena parte de tus primeros golpes.","automata_hierro": "Sin mente: avanza sin miedo ni dudas.","enano_corrupto": "Ataca dos veces seguidas.","aracnido": "Lanza telarañas a distancia que te inmovilizan, y su mordida envenena.","trasgo_chaman": "Lanza hechizos a distancia.","troglodita": "Su hedor te debilita (reduce tu Fuerza un rato).","ahogado": "Muerto viviente que explota al morir.","bullywug": "Lanza hechizos a distancia.","hidra_pantano": "Se regenera salvo que la hieras con golpes fuertes.","momia_helada": "Sus golpes pueden maldecirte.","arana_viuda": "Lanza telarañas a distancia que te inmovilizan, y su veneno es más concentrado.","yeti": "Su rugido puede congelarte de miedo.","elemental_hielo": "Lanza hielo a distancia.","espiritu_forja": "Lanza fuego a distancia que puede dejarte ardiendo.","herrero_maldito": "Sus golpes pueden maldecir tu arma.","monstruo_oxido": "Su toque corroe tu equipo y debilita tus golpes.","elemental_fuego": "Lanza fuego a distancia y su aura te quema.","aparicion_arcana": "Incorpórea y voladora; lanza hechizos y esquiva muchos ataques.","naga_ruinas": "Escupe veneno a distancia.","guardian_runas": "Devuelve parte de lo que le hacés.","horror_corrosivo": "Su toque corroe tu equipo con fuerza.","nigromante": "Lanza hechizos a distancia y levanta muertos.","rey_goblin": "Convoca goblins para que peleen a su lado.","bruja_verde": "Crea señuelos de sí misma y te maldice a distancia.","caballero_muerte": "Sus golpes pueden llenarte de miedo.","golem_arcilla": "Sin mente: solo avanza y golpea.","golem_turba": "Sin mente: solo avanza y golpea.","golem_hielo": "Sin mente: solo avanza y golpea.","golem_hierro": "Sin mente: solo avanza y golpea.","golem_acero": "Sin mente: solo avanza y golpea.","golem_piedra": "Acumula calor con cada golpe que recibe y estalla al sobrecargarse.","tirano_mirada": "Dispara rayos de distinto tipo desde lejos.","mimic": "Se hace pasar por un cofre y te ataca al abrirlo.","dragon_dorado": "Su aliento de fuego te alcanza desde lejos, y cambia de fase al caer herido."};
+const BEST_ABILITY={"anguila": "Nada solo en el agua: bajo la superficie no se la ve venir.","gusano_excavador": "Surge de la tierra para custodiar lo que esconde.","caballero_piedra": "Una estatua animada: no siente ni teme, solo defiende lo suyo.","reflejo_escarcha": "Imita tu forma desde el espejo. No tiene mente: solo ataca.","ratag": "Sin habilidades: pelea cuerpo a cuerpo.","emu": "Sin habilidades: pelea cuerpo a cuerpo.","kobold": "Sin habilidades: pelea cuerpo a cuerpo.","goblin": "Sin habilidades: pelea cuerpo a cuerpo.","esqueleto": "Muerto viviente: sin habilidades especiales.","cascabel": "Su mordida te drena Fuerza.","hobgoblin": "Sin habilidades: pelea cuerpo a cuerpo.","zombi": "Muerto viviente: sin habilidades especiales.","gnoll": "Sin habilidades: pelea cuerpo a cuerpo.","duende": "Te roba oro al golpearte.","orco": "Sin habilidades: pelea cuerpo a cuerpo.","direwolf": "Sus mordidas te hacen sangrar.","aquator": "Su toque oxida tu armadura.","espectro": "Incorpóreo y volador: atraviesa lo que lo rodea.","ojo": "Su mirada te paraliza al golpear.","hielo": "Su toque te congela.","ogro": "Enorme, golpea con mucha fuerza.","oso_polar": "Sus zarpazos te hacen sangrar.","centauro": "Enorme: golpea con fuerza.","ninfa": "Te roba un encantamiento y es muy esquiva.","troll": "Enorme y de vitalidad excepcional.","vampiro": "Criatura de la noche de vitalidad excepcional.","medusa": "Su mirada te confunde.","lich": "Lanza hechizos a distancia, levanta muertos y huye si lo hieren de gravedad.","grifo": "Vuela, se regenera y sus garras te hacen sangrar.","jabberwock": "Casi siempre duerme. Si despierta, sus heridas sangran mucho y no puede ser desterrado.","urvile": "Una mole enorme que golpea con furia.","sapo_gigante": "Su mordida puede envenenarte.","grick": "Se oculta y te embosca antes de que lo veas.","sanguijuela": "Se te pega al cuerpo y no te suelta mientras te va drenando.","lagarto_hombre": "Sus golpes pueden empujarte hacia atrás.","armadura_animada": "Su placa absorbe buena parte de tus primeros golpes.","automata_hierro": "Sin mente: avanza sin miedo ni dudas.","enano_corrupto": "Ataca dos veces seguidas.","aracnido": "Lanza telarañas a distancia que te inmovilizan, y su mordida envenena.","trasgo_chaman": "Lanza hechizos a distancia.","troglodita": "Su hedor te debilita (reduce tu Fuerza un rato).","ahogado": "Muerto viviente que explota al morir.","bullywug": "Lanza hechizos a distancia.","hidra_pantano": "Se regenera salvo que la hieras con golpes fuertes.","momia_helada": "Sus golpes pueden maldecirte.","arana_viuda": "Lanza telarañas a distancia que te inmovilizan, y su veneno es más concentrado.","yeti": "Su rugido puede congelarte de miedo.","elemental_hielo": "Lanza hielo a distancia.","espiritu_forja": "Lanza fuego a distancia que puede dejarte ardiendo.","herrero_maldito": "Sus golpes pueden maldecir tu arma.","monstruo_oxido": "Su toque corroe tu equipo y debilita tus golpes.","elemental_fuego": "Lanza fuego a distancia y su aura te quema.","aparicion_arcana": "Incorpórea y voladora; lanza hechizos y esquiva muchos ataques.","naga_ruinas": "Escupe veneno a distancia.","guardian_runas": "Devuelve parte de lo que le hacés.","horror_corrosivo": "Su toque corroe tu equipo con fuerza.","nigromante": "Lanza hechizos a distancia y levanta muertos.","rey_goblin": "Convoca goblins para que peleen a su lado.","bruja_verde": "Crea señuelos de sí misma y te maldice a distancia.","caballero_muerte": "Sus golpes pueden llenarte de miedo.","golem_arcilla": "Sin mente: solo avanza y golpea.","golem_turba": "Sin mente: solo avanza y golpea.","golem_hielo": "Sin mente: solo avanza y golpea.","golem_hierro": "Sin mente: solo avanza y golpea.","golem_acero": "Sin mente: solo avanza y golpea.","golem_piedra": "Acumula calor con cada golpe que recibe y estalla al sobrecargarse.","tirano_mirada": "Dispara rayos de distinto tipo desde lejos.","mimic": "Se hace pasar por un cofre y te ataca al abrirlo.","dragon_dorado": "Su aliento de fuego te alcanza desde lejos, y cambia de fase al caer herido."};
 const ITEM_INFO={
   gold:{n:'Oro',ic:'iGold',desc:'El botín universal — puntaje, y moneda real para el Mercader.'},
   potion:{n:'Poción de Vida',ic:'iPotion',desc:'Restaura salud al instante.'},
@@ -2305,6 +2339,7 @@ const TEXTS={
   SPIDER_WEB:'🕸 Una telaraña te envuelve las piernas — no podés moverte, pero sí atacar a quien esté al lado (a medio daño) o usar objetos y hechizos.',
   SPIDER_WEB_MISS:'🕸 La telaraña pasa de largo y se pega en la pared.',
   SPIDER_WEB_DODGE:'🕸 ¡Esquivás la telaraña de un salto!',
+  WEBBED_MAGO:'🕸 Atrapado en la telaraña: no podés mover las manos para lanzar conjuros (sí podés golpear al que tenés al lado a medio daño).',
   WEBBED_STUCK:'🕸 Seguís atrapado en la telaraña: no podés moverte.',
   LICH_RAISE:(n)=>(`💀 El Lich extiende la mano — un ${n} se levanta del suelo.`),
   MINIBOSS_AMBIENT:{
@@ -3301,8 +3336,25 @@ function placePassageCache(cells,items,traps,enemies,p,fi){
   }
   cache.sort((a,b)=>a.d-b.d||Math.random()-0.5);
   const SK=['reveal','ident','enchant','bless','teleport','scare'];
-  const loot=[{type:'potion'},{type:'gold',value:Math.max(1,Math.round((10+rnd(15+fi*8))*GOLD_MULT))},{type:'scroll',kind:SK[rnd(SK.length)]}];
-  if(Math.random()<0.5)loot.push({type:'potion'}); // 1 o 2 pociones
+  // Alijo del pasaje (dic 2026): oro seguro + 50% un pergamino al azar + 50% una pieza de equipo al azar. SIN pociones.
+  const loot=[{type:'gold',value:Math.max(1,Math.round((10+rnd(15+fi*8))*GOLD_MULT))}];
+  if(Math.random()<0.5)loot.push({type:'scroll',kind:SK[rnd(SK.length)]});
+  if(Math.random()<0.5){
+    const opts=[];
+    if(fi>=1)opts.push('weapon');if(fi>=2)opts.push('armor');
+    [['helmet',HELMS,1],['gloves',GLOVES,1],['shield',SHIELDS,2],['boots',BOOTS,2],['jewelry',JEWELRY,3]].forEach(([k,t,m])=>{if(fi>=m)opts.push(k);});
+    if(opts.length){
+      const k=opts[rnd(opts.length)];
+      if(k==='weapon'){const w=finalizeLoot(maybeStaff({...WEAPS[1+rnd(weaponMaxTier(fi))],mod:Math.random()<0.3?1:0},fi+1));loot.push({type:'weapon',weapon:w});}
+      else if(k==='armor'){const a=finalizeLoot(maybeArcaneRobe({...ARMS[1+rnd(Math.min(Math.ceil(fi/3),ARMS.length-2))],mod:Math.random()<0.25?1:0},fi+1));loot.push({type:'armor',armor:a});}
+      else{
+        const t=({helmet:HELMS,gloves:GLOVES,shield:SHIELDS,boots:BOOTS,jewelry:JEWELRY})[k];
+        let picked={...t[1+rnd(Math.min(1+Math.floor(fi/3),t.length-1))],mod:Math.random()<0.2?1:0};
+        if(k==='jewelry')picked=maybeSpecialRing(picked,fi+1);
+        loot.push({type:k,[k]:finalizeLoot(picked)});
+      }
+    }
+  }
   loot.forEach((it,i)=>{const q=cache[i];if(q)items.push({x:q.x,y:q.y,...it});});
 }
 function genMazeFloor(fi){
@@ -4449,7 +4501,7 @@ function updateFOV(){
   // (el Ojo Flotante pegado a la pared se ve al llegar a su lado).
   const playerRoom=fl.rooms?.find(r=>pl.x>=r.x&&pl.x<r.x+r.w&&pl.y>=r.y&&pl.y<r.y+r.h);
   const playerInDark=!!(playerRoom&&playerRoom.dark);
-  const R=playerInDark?1:(FOV+(pl.level>4?1:0)+(pl.level>8?1:0));
+  const R=playerInDark?1:Math.max(1,FOV+(pl.level>4?1:0)+(pl.level>8?1:0)-(pl.runa==='ayuno'?1:0)); // Ojos hundidos (Runa de Ayuno): −1 casilla de visión
   let peekedDarkRoom=null;
   for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){
     if(dx*dx+dy*dy>R*R)continue;
@@ -4573,6 +4625,7 @@ function calcMaxHP(){ // versión pura (no toca pl.maxHp/pl.hp): sirve para prev
   // Densidad Arcana (Mago, Graviturgia, nivel 12): +12% de HP máxima, mismo patrón
   // retroactivo — resuelve el punto débil real de la clase (HP más baja de las 4).
   if((pl.abilitiesLearned||[]).includes('densidad_arcana'))newMaxHp=Math.floor(newMaxHp*1.12);
+  if(pl.runa==='vida')newMaxHp=Math.floor(newMaxHp*RUNA_VIDA_HP); // Runa de Vida (Altar de runas)
   return newMaxHp;
 }
 function recomputeMaxHP(){
@@ -4616,7 +4669,7 @@ function recomputeResMax(){
 // Los eventos viven en fl.events=[{id,x,y,used,...}] (se guardan solos con floors[]); se
 // disparan al pisar su casilla (checkTile) y abren un diálogo de elección (GS.EVENT).
 const EVENT_FLOORS={1:[2,4,5],2:[7,8,9,11],3:[13,15,16,17],4:[19,21,22,23],5:[25,26,28,29]}; // pisos 1-based elegibles por zona
-const EVENT_ZONE_DECK={1:['nido','hueco','idolo'],2:['hongos','bruja'],3:['cripta','estanque','espejoE','ventisca'],4:[],5:['runas','almas']};
+const EVENT_ZONE_DECK={1:['nido','hueco','idolo'],2:['hongos','marea'],3:['cripta','estanque','espejoE','ventisca'],4:[],5:['runas','almas']};
 const EVENT_SIGNATURE={2:'puente',4:'circulo'}; // firmas fijas: una en CADA piso elegible de su zona
 const EVENT_GENERIC_DECK=['sangre','fuente','fogata','cadaver','doscofres','estatua','emboscada','tesoro','errante'];
 const EVENT_GENERIC_PER_RUN=4, EVENT_MAX_PER_FLOOR=2;
@@ -4629,9 +4682,9 @@ const EVENT_DEFS={
   estatua:{n:'Estatua viviente',ico:'🗿',impl:true}, emboscada:{n:'Sala de la Emboscada',ico:'⚔',impl:true},
   tesoro:{n:'Sala del Tesoro',ico:'💰',impl:true}, errante:{n:'Mercader errante',ico:'🧳',impl:false,noFixedMerchant:true},
   nido:{n:'Nido de ratas',ico:'🐀',impl:true}, hueco:{n:'Hueco del Gusano',ico:'🕳',impl:true}, idolo:{n:'Ídolo goblin',ico:'👺',impl:true},
-  puente:{n:'Puente que cruje',ico:'🌉',impl:true}, hongos:{n:'Hongos luminosos',ico:'🍄',impl:true}, bruja:{n:'Altar de la Bruja',ico:'🔮',impl:false},
+  puente:{n:'Puente que cruje',ico:'🌉',impl:true}, hongos:{n:'Hongos luminosos',ico:'🍄',impl:true}, marea:{n:'Marea creciente',ico:'🌊',impl:true,onlyFloors:[7,8]},
   cripta:{n:'Cripta que se abre',ico:'🪦',impl:true}, estanque:{n:'Estanque helado',ico:'🧊',impl:false}, espejoE:{n:'Espejo de escarcha',ico:'🪞',impl:true}, ventisca:{n:'Ventisca',ico:'❄',impl:false},
-  circulo:{n:'Círculo rúnico',ico:'🔵',impl:false}, runas:{n:'Altar de runas',ico:'🗿',impl:false}, almas:{n:'Espejo de las almas',ico:'👻',impl:true}
+  circulo:{n:'Círculo rúnico',ico:'🔵',impl:false}, runas:{n:'Altar de runas',ico:'🔷',impl:true}, almas:{n:'Espejo de las almas',ico:'👻',impl:true}
 };
 function eventEligibleFloor(id,floor){
   const d=EVENT_DEFS[id];if(!d)return false;
@@ -4648,7 +4701,8 @@ function dealEvents(){
     if(EVENT_SIGNATURE[z])EVENT_FLOORS[z].forEach(f=>ev[f].push(EVENT_SIGNATURE[z]));
     const fs=EVENT_FLOORS[z].slice();
     for(let i=fs.length-1;i>0;i--){const j=rnd(i+1);[fs[i],fs[j]]=[fs[j],fs[i]];}
-    EVENT_ZONE_DECK[z].forEach((id,i)=>{if(i<fs.length)ev[fs[i]].push(id);});
+    EVENT_ZONE_DECK[z].forEach(id=>{const dd=EVENT_DEFS[id];if(!dd||!dd.onlyFloors)return;const c=fs.filter(f=>dd.onlyFloors.includes(f));if(c.length){const f=c[rnd(c.length)];ev[f].push(id);fs.splice(fs.indexOf(f),1);}});
+    EVENT_ZONE_DECK[z].filter(id=>!(EVENT_DEFS[id]&&EVENT_DEFS[id].onlyFloors)).forEach((id,i)=>{if(i<fs.length)ev[fs[i]].push(id);});
   }
   const deck=EVENT_GENERIC_DECK.slice();
   for(let i=deck.length-1;i>0;i--){const j=rnd(i+1);[deck[i],deck[j]]=[deck[j],deck[i]];}
@@ -5038,6 +5092,7 @@ function placeEvents(){
     if(d.id==='almas'){placeMirror(fl,d.floor-1,'almas');return;}
     if(d.id==='puente'){placeBridge(fl,d.floor-1);return;}
     if(d.id==='hongos'){placeShrooms(fl,d.floor-1);return;}
+    if(d.id==='marea'){placeMarea(fl,d.floor-1);return;}
     const spot=pickEventSpot(fl);if(!spot)return;
     fl.events.push({id:d.id,x:spot.x,y:spot.y,roomIdx:spot.roomIdx,used:false});
   });
@@ -5157,6 +5212,212 @@ EVENT_HANDLERS.idolo=function(fl,ev){
     }}],closeLabel:'← Dejarlo'});
   return true;
 }
+
+// ═══ 🌊 MAREA CRECIENTE (Zona 2, pisos 7-8) ═══ Una COMPUERTA (rueda de hierro oxidada) en una sala; en OTRA sala,
+// una BÓVEDA cerrada con reja y 2 cofres de 2 tiradas. Abrir la compuerta levanta la reja y el agua sube desde la compuerta
+// sin parar: MAREA_TOTAL turnos hasta inundar todo el piso. Caminar con agua cuesta 2 turnos, aparecen Anguilas (1-3 vivas),
+// y al completar la inundación se pierde TODO lo que quedó tirado en el piso y quien siga en el agua se ahoga.
+const MAREA_TOTAL=250,MAREA_VAULT_MIN_DIST=25,MAREA_EEL_MAX=3,MAREA_EEL_SPAWNS=9;
+const MAREA_AHOGO_BASE=0.03,MAREA_AHOGO_ESC=0.0006; // % de HP máx por turno ahogándote (+escalada por turno pasado de la inundación total)
+function mareaBFS(fl,sx,sy,blocked){
+  const H=fl.cells.length,W=fl.cells[0].length,d=new Int16Array(W*H).fill(-1);
+  const q=[sx+sy*W];d[q[0]]=0;
+  for(let i=0;i<q.length;i++){
+    const k=q[i],x=k%W,y=(k/W)|0;
+    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;
+      const nk=nx+ny*W;if(d[nk]>=0||(blocked&&blocked.has(nk)))continue;
+      const c=fl.cells[ny][nx];if(c.t===T.WALL||(c.t===T.SECRET&&!c.revealed))continue;
+      d[nk]=d[k]+1;q.push(nk);
+    }
+  }
+  return d;
+}
+function mareaFindTile(fl,t){for(let y=0;y<fl.cells.length;y++)for(let x=0;x<fl.cells[0].length;x++)if(fl.cells[y][x].t===t)return {x,y};return null;}
+function placeMarea(fl,fi){
+  const W=fl.cells[0].length;
+  const SP=new Set([T.SD,T.SU,T.GRAIL,T.MERCH,T.ORB,T.EXIT,T.FOUNTAIN,T.WISP,T.SARCO,T.FORGE,T.TOME,T.CHEST,T.GOLDDOOR,T.SECRET]);
+  const used=new Set((fl.events||[]).map(e=>e.roomIdx));
+  const free=(x,y)=>fl.cells[y]?.[x]?.t===T.FLOOR&&!fl.cells[y][x].plank&&!fl.items.some(i=>i.x===x&&i.y===y)&&!fl.enemies.some(e=>e.alive&&e.x===x&&e.y===y)&&!(fl.traps||[]).some(t=>t.x===x&&t.y===y)&&!(fl.events||[]).some(e=>e.x===x&&e.y===y);
+  const cands=[];
+  fl.rooms.forEach((r,ri)=>{
+    if(ri===0||r.isSecretRoom||used.has(ri))return;
+    for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)if(SP.has(fl.cells[y]?.[x]?.t))return;
+    if(fl.items.some(i=>i.type==='sealpiece'&&i.x>=r.x&&i.x<r.x+r.w&&i.y>=r.y&&i.y<r.y+r.h))return;
+    const spots=[];for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)if(free(x,y))spots.push({x,y});
+    if(spots.length<3)return;
+    for(let i=spots.length-1;i>0;i--){const j=rnd(i+1);[spots[i],spots[j]]=[spots[j],spots[i]];}
+    cands.push({ri,r,spots});
+  });
+  if(cands.length<2)return;
+  const su=mareaFindTile(fl,T.SU)||{x:fl.rooms[0].x+(fl.rooms[0].w>>1),y:fl.rooms[0].y+(fl.rooms[0].h>>1)};
+  const order=cands.slice();for(let i=order.length-1;i>0;i--){const j=rnd(i+1);[order[i],order[j]]=[order[j],order[i]];}
+  for(const V of order){
+    const doors=ambushDoorways(fl,V.r);if(!doors.length||doors.length>8)continue;
+    // la reja NO puede aislar el resto del piso: sin la bóveda, escaleras y demás salas siguen conectadas
+    const blocked=new Set();doors.forEach(b=>blocked.add(b.x+b.y*W));
+    for(let y=V.r.y;y<V.r.y+V.r.h;y++)for(let x=V.r.x;x<V.r.x+V.r.w;x++)blocked.add(x+y*W);
+    const d0=mareaBFS(fl,su.x,su.y,blocked);let ok=true;
+    for(let y=0;y<fl.cells.length&&ok;y++)for(let x=0;x<W;x++){if(fl.cells[y][x].t===T.SD&&d0[x+y*W]<0){ok=false;break;}}
+    if(!ok)continue;
+    for(const o of fl.rooms){if(o===V.r||o.isSecretRoom)continue;if(d0[(o.x+(o.w>>1))+(o.y+(o.h>>1))*W]<0){ok=false;break;}}
+    if(!ok)continue;
+    // sala de la compuerta: lejos de la bóveda (camino real)
+    const vc={x:V.r.x+(V.r.w>>1),y:V.r.y+(V.r.h>>1)};
+    const dv=mareaBFS(fl,vc.x,vc.y,null);
+    const gc=cands.filter(c=>c!==V).map(c=>({c,dist:dv[c.spots[0].x+c.spots[0].y*W]}));
+    let far=gc.filter(g=>g.dist>=MAREA_VAULT_MIN_DIST);
+    if(!far.length){const mx=Math.max(...gc.map(g=>g.dist));far=gc.filter(g=>g.dist===mx);}
+    if(!far.length||far[0].dist<0)continue;
+    const G=far[rnd(far.length)].c;
+    const gs0=G.spots[0],chests=[V.spots[0],V.spots[1]];
+    chests.forEach(c=>{fl.cells[c.y][c.x].t=T.CHEST;fl.cells[c.y][c.x].evChest={ev:'marea',kind:'good',rolls:2};});
+    const bars=doors.map(b=>({x:b.x,y:b.y,t:b.t}));
+    bars.forEach(b=>{const c=fl.cells[b.y][b.x];c.t=T.WALL;c.bars=true;c.exp=true;});
+    fl.events.push({id:'marea',x:gs0.x,y:gs0.y,roomIdx:G.ri,vaultRoom:V.ri,used:false,bars,chests,vault:vc});
+    fl.flood={on:false,t:0,total:MAREA_TOTAL,maxd:0,msgs:0,lost:false,eels:0,drownMsg:0};
+    return;
+  }
+}
+// ¿Esa casilla está bajo el agua ahora? (sin estado por casilla: depende solo del frente de la marea)
+function isFlooded(fl,x,y){
+  const f=fl&&fl.flood;if(!f||!f.on)return false;
+  const c=fl.cells[y]?.[x];if(!c||c.fd===undefined||c.dry)return false;
+  return c.fd<=Math.floor(f.maxd*Math.min(1,f.t/f.total));
+}
+function mareaAbrir(fl,ev){
+  const W=fl.cells[0].length;
+  ev.used=true;
+  ev.bars.forEach(b=>{const c=fl.cells[b.y][b.x];c.t=b.t;c.bars=false;c.exp=true;});
+  const V=fl.rooms[ev.vaultRoom];
+  for(let y=V.y-1;y<=V.y+V.h;y++)for(let x=V.x-1;x<=V.x+V.w;x++){const c=fl.cells[y]?.[x];if(c)c.exp=true;}
+  // casillas que NUNCA se inundan: escaleras, la sala del Enano y los tablones del puente
+  const merchRooms=fl.rooms.filter(r=>{for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)if(fl.cells[y][x].t===T.MERCH)return true;return false;});
+  const d=mareaBFS(fl,ev.x,ev.y,null);let maxd=1;
+  for(let y=0;y<fl.cells.length;y++)for(let x=0;x<W;x++){
+    const c=fl.cells[y][x],k=d[x+y*W];
+    if(k<0){c.fd=undefined;continue;}
+    c.fd=k;
+    if(c.t===T.SD||c.t===T.SU||c.plank||merchRooms.some(r=>x>=r.x-1&&x<=r.x+r.w&&y>=r.y-1&&y<=r.y+r.h))c.dry=true;
+    else if(k>maxd)maxd=k;
+  }
+  fl.flood.on=true;fl.flood.t=0;fl.flood.maxd=maxd;
+  msg('🌊 Giras la rueda oxidada: el hierro chirría, se alza una reja lejana… y el agua empieza a subir desde acá. No se detiene.');
+  flash=500;flashCol='#2a6a9a';
+}
+EVENT_HANDLERS.marea=function(fl,ev){
+  if(ev.used){msg(fl.flood&&fl.flood.on?'🌊 La compuerta ya está abierta. El agua no se detiene: buscá la bóveda y salí.':'🌊 La compuerta ya cedió.');return true;}
+  openEventDialog({title:'🌊 COMPUERTA OXIDADA',sub:'Una rueda de hierro sobre un canal de piedra.',
+    text:'Una vieja compuerta de esclusa; la rueda sigue firme. Grabado en el dintel: <em>«Quien abra el agua, que corra.»</em><br><br>'
+      +'<b>Si la ABRÍS:</b> en otra sala del piso se levanta la reja de una <b>bóveda con 2 cofres</b> (de los buenos). Pero el agua empieza a subir desde acá y <b>no se detiene</b>: en unos <b>'+MAREA_TOTAL+' turnos</b> todo el piso queda bajo el agua.<br>'
+      +'• Caminar con agua cuesta <b>el doble de tiempo</b>.<br>• Aparecen <b>anguilas</b> por el piso (1 a 3 a la vez).<br>'
+      +'• Al inundarse todo, <b>se pierde lo que quede tirado en el suelo</b> (lo que llevás encima y el contenido de los cofres, no) y <b>te ahogás</b> si seguís en el agua.<br>'
+      +'• Las escaleras (y la sala del Enano) siempre quedan secas.<br><br><b>Si la DEJÁS:</b> no pasa nada y podés volver cuando quieras.',
+    options:[
+      {label:'⚙ Abrir la compuerta',desc:'Se alza la bóveda… y empieza la marea',btn:'Abrir',fn:()=>{mareaAbrir(fl,ev);}},
+      {label:'✋ Dejarla',desc:'Seguir de largo',btn:'Dejar',fn:()=>{}}],
+    closeLabel:'← Dejar'});
+  return true;
+}
+function mareaWade(){ // avanzar con agua cuesta un turno extra
+  const fl=floors[cur];
+  if(gs!==GS.PLAYING||!fl||!fl.flood||!fl.flood.on||!isFlooded(fl,pl.x,pl.y))return;
+  if(!pl._wadeMsg){pl._wadeMsg=true;msg('🌊 El agua te frena: avanzar cuesta el doble de tiempo.');}
+  endTurn();
+}
+function mareaTick(){
+  const fl=floors[cur],f=fl&&fl.flood;if(!f||!f.on)return;
+  f.t++;
+  const pct=f.t/f.total;
+  [[.25,'🌊 El agua ya cubre una cuarta parte del piso.'],[.5,'🌊 La marea llegó a la mitad del piso. Se oyen cosas moviéndose bajo la superficie.'],[.75,'🌊 Tres cuartas partes bajo el agua. Queda poco tiempo.']].forEach(([p,m],i)=>{
+    if(pct>=p&&!(f.msgs&(1<<i))){f.msgs|=1<<i;msg(m);flash=250;flashCol='#2a6a9a';}
+  });
+  if(f.t>=f.total&&!f.lost){
+    f.lost=true;let n=0;
+    fl.items=fl.items.filter(it=>{
+      if(it.type==='key'||it.type==='sealpiece')return true; // las llaves y las piezas del sello no se pierden
+      if(isFlooded(fl,it.x,it.y)){n++;return false;}return true;});
+    msg('🌊 ¡El piso quedó completamente inundado! '+(n?`Se perdieron ${n} objeto${n>1?'s':''} del suelo bajo el agua. `:'')+'Salí por las escaleras: ahogarse es cuestión de turnos.');
+    flash=700;flashCol='#1a4a7a';
+  }
+  mareaEels(fl,f);
+  if(f.t>=f.total&&isFlooded(fl,pl.x,pl.y)){
+    const over=f.t-f.total;
+    const d=Math.max(1,Math.round(pl.maxHp*(MAREA_AHOGO_BASE+MAREA_AHOGO_ESC*over)));
+    pl.hp-=d;pushFloat(`🌊-${d}`,'#4aa0d8',pl.x,pl.y);flash=120;flashCol='#1a4a7a';
+    if(!f.drownMsg||f.t%8===0){msg(`🫧 Te ahogás: -${d} HP. ¡Salí del agua!`);f.drownMsg=1;}
+    if(pl.hp<=0){killPl('Te ahogaste en la marea creciente',false,false);}
+  }
+}
+function mareaEels(fl,f){
+  const eels=fl.enemies.filter(e=>e.alive&&e.type==='anguila');
+  if(eels.length>=MAREA_EEL_MAX||f.eels>=MAREA_EEL_SPAWNS||f.t<12)return;
+  const chance=eels.length<1?0.5:0.05;
+  if(Math.random()>=chance)return;
+  const roomOf=(x,y)=>fl.rooms.findIndex(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);
+  const taken=eels.map(e=>roomOf(e.x,e.y));
+  const cand=[];
+  for(let y=pl.y-16;y<=pl.y+16;y++)for(let x=pl.x-16;x<=pl.x+16;x++){
+    const c=fl.cells[y]?.[x];if(!c||c.t!==T.FLOOR||!isFlooded(fl,x,y))continue;
+    const dd=Math.abs(x-pl.x)+Math.abs(y-pl.y);if(dd<7||dd>20)continue;
+    if(fl.enemies.some(e=>e.alive&&e.x===x&&e.y===y))continue;
+    const ri=roomOf(x,y);
+    if(ri>=0&&taken.includes(ri))continue;
+    if(eels.some(e=>Math.abs(e.x-x)+Math.abs(e.y-y)<6))continue;
+    cand.push({x,y});
+  }
+  if(!cand.length)return;
+  const p=cand[rnd(cand.length)],E=ET.anguila;
+  fl.enemies.push({x:p.x,y:p.y,type:'anguila',hp:E.hp,maxHp:E.hp,alive:true,asleep:false,hidden:false,frozen:0,paralyzed:0,aquatic:true});
+  f.eels++;
+  if(!f.eelMsg){f.eelMsg=true;msg('〰 Algo largo y oscuro se desliza bajo la superficie… Las anguilas nadan en el agua.');}
+}
+function eelAct(fl,e,E,dd){
+  if(dd===1){enAtk(e);return;}
+  let dx=0,dy=0;
+  if(dd<=10){dx=Math.sign(pl.x-e.x);dy=Math.sign(pl.y-e.y);}
+  else if(Math.random()<0.4){const r=[[1,0],[-1,0],[0,1],[0,-1]][rnd(4)];dx=r[0];dy=r[1];}
+  if(!dx&&!dy)return;
+  const horiz=Math.abs(pl.x-e.x)>=Math.abs(pl.y-e.y);
+  const tries=(dx&&dy)?(horiz?[[dx,0],[0,dy]]:[[0,dy],[dx,0]]):(dx?[[dx,0],[0,1],[0,-1]]:[[0,dy],[1,0],[-1,0]]);
+  for(const[mx,my]of tries){
+    const nx=e.x+mx,ny=e.y+my,tc=fl.cells[ny]?.[nx];
+    if(!tc||tc.t!==T.FLOOR||tileBlocked(tc,fl)||!isFlooded(fl,nx,ny))continue;
+    if((nx===pl.x&&ny===pl.y)||fl.enemies.some(o=>o.alive&&o.x===nx&&o.y===ny))continue;
+    e.x=nx;e.y=ny;return;
+  }
+}
+
+// ═══ 🔷 ALTAR DE RUNAS (Zona 5) ═══ 3 runas al azar de 6; elegís UNA, permanente hasta el final de la partida (con su desventaja). Una sola vez.
+const RUNA_VIDA_HP=1.12,RUNA_VIDA_CURA=0.75,RUNA_SILENCIO_DMG=1.10;
+const RUNAS=[
+  {id:'filo',n:'Filo',ico:'⚔',bonus:'+15% de daño',mal:'−10% de defensa'},
+  {id:'muralla',n:'Muralla',ico:'🛡',bonus:'+15% de defensa',mal:'−10% de daño'},
+  {id:'vida',n:'Vida',ico:'❤',bonus:'+12% de HP máximo',mal:'Sangre pesada: las pociones, la fogata y todas las curaciones curan 25% menos'},
+  {id:'ayuno',n:'Ayuno',ico:'🍞',bonus:'El hambre baja a la mitad (no se suma con el Anillo del Estómago Firme)',mal:'Ojos hundidos: la visión baja 1 casilla'},
+  {id:'fortuna',n:'Fortuna',ico:'🪙',bonus:'+30% de oro encontrado',mal:'−1 de Destreza'},
+  {id:'silencio',n:'Silencio',ico:'🤫',bonus:'Los enemigos dormidos no se despiertan cuando pasás a su lado',mal:'+10% de daño recibido'}
+];
+function runaCuraMul(){return pl&&pl.runa==='vida'?RUNA_VIDA_CURA:1;}
+function aplicarRuna(id){
+  pl.runa=id;const T9=1e9; // duración "infinita" (entera: sobrevive al guardado en JSON)
+  if(id==='filo'){addBuff('runa_dmg','dmg',1.15,T9,'🔷 Runa de Filo: +15% daño',false);addBuff('runa_def','def',0.9,T9,'🔷 Runa de Filo: −10% defensa',true);}
+  else if(id==='muralla'){addBuff('runa_def','def',1.15,T9,'🔷 Runa de Muralla: +15% defensa',false);addBuff('runa_dmg','dmg',0.9,T9,'🔷 Runa de Muralla: −10% daño',true);}
+  else if(id==='vida'){const ratio=pl.hp/pl.maxHp;recomputeMaxHP();pl.hp=Math.min(pl.maxHp,Math.max(pl.hp,Math.round(pl.maxHp*ratio)));}
+  else if(id==='fortuna'){addBuff('runa_gold','gold',1.3,T9,'🔷 Runa de Fortuna: +30% oro',false);pl.dex=Math.max(1,pl.dex-1);}
+  updateFOV();
+}
+EVENT_HANDLERS.runas=function(fl,ev){
+  if(ev.used){msg('🔷 Las runas se apagaron. El altar ya te dio lo suyo.');return true;}
+  if(!ev.offer){const ids=RUNAS.map(r=>r.id);for(let i=ids.length-1;i>0;i--){const j=rnd(i+1);[ids[i],ids[j]]=[ids[j],ids[i]];}ev.offer=ids.slice(0,3);}
+  const opts=ev.offer.map(id=>{const r=RUNAS.find(x=>x.id===id);return {label:`${r.ico} Runa de ${r.n}`,desc:`✔ ${r.bonus} · ✖ ${r.mal}`,btn:'Grabar',fn:()=>{
+    ev.used=true;aplicarRuna(id);
+    msg(`🔷 La runa de ${r.n} se graba en tu piel hasta el final de la partida. ${r.bonus}. Pero: ${r.mal}.`);flash=500;flashCol='#4080e0';saveGame();}};});
+  openEventDialog({title:'🔷 ALTAR DE RUNAS',sub:'Piedra antigua cubierta de musgo; tres runas brillan.',
+    text:'Elegí <strong>una</strong> runa. Las otras dos se apagan. El efecto es <strong>permanente</strong> y no se puede cambiar, <strong>desventaja incluida</strong>. Una sola vez.',
+    options:opts,closeLabel:'← Marcharse sin elegir'});
+  return true;
+}
 // 🔥 Fogata abandonada (genérico): descanso de 30 turnos, cura 40% del HP máx, +120 de hambre; 25% de que llegue un enemigo.
 const FOGATA_TURNS=30,FOGATA_HEAL_PCT=0.40,FOGATA_HUNGER_EXTRA=120,FOGATA_AMBUSH=0.25;
 function eventBfsDist(fl,x0,y0,maxD){
@@ -5194,7 +5455,7 @@ function fogataRest(fl,ev,heal){
 EVENT_HANDLERS.fogata=function(fl,ev){
   if(ev.used){msg('🔥 Las brasas ya se apagaron.');return true;}
   if(pl.hp>=pl.maxHp){msg('🔥 Una fogata abandonada. Estás en perfecto estado: no necesitás descansar ahora.');return true;}
-  const heal=Math.max(1,Math.round(pl.maxHp*FOGATA_HEAL_PCT));
+  const heal=Math.max(1,Math.round(pl.maxHp*FOGATA_HEAL_PCT*runaCuraMul()));
   openEventDialog({title:'🔥 FOGATA ABANDONADA',sub:'Brasas todavía tibias entre las piedras.',
     text:`Descansar ${FOGATA_TURNS} turnos recupera hasta <strong style="color:#60e060">${heal} HP</strong> (40% de tu máximo). El hambre sigue corriendo (~${FOGATA_HUNGER_EXTRA+FOGATA_TURNS} de 1.500). Existe un 25% de que algo se acerque y corte el descanso. Una sola vez.`,
     options:[{label:'Descansar junto al fuego',desc:`+${heal} HP · ${FOGATA_TURNS} turnos`,btn:'Descansar',fn:()=>{eventResume();fogataRest(fl,ev,heal);}}],closeLabel:'← Seguir camino'});
@@ -5315,7 +5576,7 @@ function mirrorTick(){
 // su HP y su habilidad intacta. Premio al vencer a los Ecos: XP como si los mataras de nuevo ×1,5 + una tirada de cofre.
 // Requiere el registro de bajas por tipo (pl.killsByType, se guarda con la partida). Sin jefes ni mini jefes.
 const SOUL_PCT=0.60,SOUL_XP_MUL=1.5,SOUL_MAX=3;
-const SOUL_EXCLUDE=new Set(['caballero_piedra','reflejo_escarcha']); // enemigos de evento que necesitan contexto propio (zona/clase)
+const SOUL_EXCLUDE=new Set(['caballero_piedra','reflejo_escarcha','anguila']); // enemigos de evento que necesitan contexto propio (zona/clase)
 function soulCandidates(){
   const kt=pl.killsByType||{};
   return Object.keys(kt).filter(t=>kt[t]>0&&ET[t]&&!ET[t].boss&&!ET[t].miniBoss&&!SOUL_EXCLUDE.has(t))
@@ -5554,7 +5815,7 @@ function applyShroom(fxId,color){
   const C=SHROOM_COL[color];
   pushSparkle(pl.x,pl.y,C.base);
   if(fxId==='cura'){
-    const h=Math.max(1,Math.round(pl.maxHp*SHROOM_HEAL_PCT)),real=Math.min(h,pl.maxHp-pl.hp);
+    const h=Math.max(1,Math.round(pl.maxHp*SHROOM_HEAL_PCT*runaCuraMul())),real=Math.min(h,pl.maxHp-pl.hp);
     pl.hp=Math.min(pl.maxHp,pl.hp+h);
     msg(real>0?`🍄 Un calor dulce te recorre: +${real} HP (20% del máximo).`:'🍄 Un calor dulce te recorre, pero ya estabas en perfecto estado.');
     flash=350;flashCol='#4aa8ff';
@@ -5680,7 +5941,7 @@ function drawShroom(sx,sy,ev,vis){
 // Alucinación: sprite cambiado (solo visual) y fantasma violeta para la Visión.
 let _halluPool=null;
 function halluType(e){
-  if(!_halluPool)_halluPool=Object.keys(ET).filter(k=>{const t=ET[k];return !t.boss&&!t.miniBoss&&!['mimic','reflejo_escarcha','caballero_piedra','gusano_excavador'].includes(k);});
+  if(!_halluPool)_halluPool=Object.keys(ET).filter(k=>{const t=ET[k];return !t.boss&&!t.miniBoss&&!['mimic','reflejo_escarcha','caballero_piedra','gusano_excavador','anguila'].includes(k);});
   const h=(Math.floor(animT*1.1)*7+e.x*13+e.y*29)>>>0;
   return _halluPool[h%_halluPool.length];
 }
@@ -5858,7 +6119,7 @@ function spendHunger(extra){
   // acumulador fraccionario sí logra la mitad real: se acumula la deuda de hambre y solo
   // se descuenta HP de hambre cuando la deuda cruza 1 entero — con el anillo, eso pasa
   // cada 2 turnos en vez de cada 1.
-  const rate=(hasRingIronStomach()?0.5:1)*buffMul('hunger'); // Anillo del Estómago Firme: opuesto filosófico del Anillo de Regeneración; buffMul: maldición de la Fuente (Etapa 3)
+  const rate=((hasRingIronStomach()||pl.runa==='ayuno')?0.5:1)*buffMul('hunger'); // Runa de Ayuno: no acumula con el Anillo del Estómago Firme; // Anillo del Estómago Firme: opuesto filosófico del Anillo de Regeneración; buffMul: maldición de la Fuente (Etapa 3)
   pl.hungerDebt=(pl.hungerDebt||0)+(1+(extra||0))*rate;
   const whole=Math.floor(pl.hungerDebt);
   if(whole>0){pl.hunger=Math.max(0,pl.hunger-whole);pl.hungerDebt-=whole;}
@@ -7180,6 +7441,7 @@ function dealDamageToPlayer(rawDmg,opts){
     // Forma Pétrea (Baluarte, nivel 30): -50% de daño mientras dura, además de la
     // inmunidad total a control ya resuelta en controlDur().
     if(dmg>0&&pl.formaPetreaTurnos>0)dmg=Math.floor(dmg*(1-FORMA_PETREA_REDUCCION));
+    if(dmg>0&&pl.runa==='silencio')dmg=Math.ceil(dmg*RUNA_SILENCIO_DMG); // Runa de Silencio: +10% de daño recibido
     dmg=absorbShield(dmg);
   }
   // Última Guardia (Baluarte, nivel 24): si este golpe te dejaría en 0 o menos, y la tenés
@@ -7328,7 +7590,7 @@ function _abTipHtml(id,tecla){
   if(id==='cartas'){
     const L=(pl.abilitiesLearned||[]);
     const lista=L.length?'<ul>'+L.map(i=>`<li>${ABILITY_ICONS[i]||'⚙'} ${nombreDeHabilidad(i)}</li>`).join('')+'</ul>':'<div class="t-d">Todavía no aprendiste ninguna carta. Ganás una nueva cada pocos niveles.</div>';
-    return `<div class="t-n">🃏 Cartas aprendidas</div><div class="t-m">Las activas se asignan a las teclas <b>1-5</b></div>${lista}<div class="t-f">Tocá V para reordenar tu barra.</div>`;
+    return `<div class="t-n">🃏 Cartas aprendidas</div><div class="t-m">Las activas se asignan a las teclas <b>1-5</b></div>${lista}<div class="t-f">Tocá H para ver tu mazo completo · V para reordenar tu barra.</div>`;
   }
   const i=infoHabilidad(id);if(!i)return '';
   if(tecla&&!i.tecla)i.tecla=tecla;
@@ -7363,6 +7625,14 @@ CV.addEventListener('mousemove',e=>{
   if(hit)showAbTip(hit.id,e.clientX,e.clientY);else if(_abTipFor!==null)hideAbTip();
 });
 CV.addEventListener('mouseleave',hideAbTip);
+CV.addEventListener('click',e=>{ // click en la fila "Cartas aprendidas" del panel → mazo de cartas
+  if(gs!==GS.PLAYING||!pl||!abilRects.length)return;
+  const r=CV.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*CW,py=(e.clientY-r.top)/r.height*CH;
+  if(px<PX)return;
+  const hx=PX+(px-PX)/HUD_S,hy=py/HUD_S;
+  const hit=abilRects.find(a=>hx>=a.x&&hx<=a.x+a.w&&hy>=a.y&&hy<=a.y+a.h);
+  if(hit&&hit.id==='cartas')abrirMazoCartas();
+});
 let _abBarKey='';
 (function(){const bar=document.getElementById('action-bar');if(!bar)return;
   bar.addEventListener('mouseover',e=>{const s=e.target.closest&&e.target.closest('.ab-slot');if(s&&s.dataset.abid)showAbTip(s.dataset.abid,0,0,s,s.dataset.abkey);});
@@ -7496,6 +7766,43 @@ function renderPanelGestionBarra(){
   }
   show('s-action-bar-manage');
 }
+const CAMINO_NOMBRE={baluarte:'🛡 Baluarte',disciplina:'⚔ Disciplina',impetu:'🔥 Ímpetu',vigilia:'🕯️ Vigilia',juicio:'✝️ Juicio',comunion:'🙏 Comunión',cataclismo:'🔥 Cataclismo',graviturgia:'🌌 Graviturgia',cronurgia:'⏳ Cronurgia',frenesi:'🩸 Frenesí',bestia:'🐾 Bestia',ancestral:'👻 Ancestral',innata:'⭐ Innata'};
+// ══ MAZO DE CARTAS (tecla H) ══ todas las habilidades del héroe a la vista: innatas + activas + pasivas, cada carta con su descripción completa.
+function _cartaMazoHtml(id,esInnata){
+  const i=infoHabilidad(id);if(!i)return '';
+  const c=esInnata?null:buscarCartaPorId(id);
+  const camino=esInnata?'innata':(c&&c.camino)||'';
+  const activa=i.tipo==='activa';
+  const idx=pl.actionBar.indexOf(id);
+  const badge=esInnata?`<span class="mz-slot">${i.tecla||''}</span>`
+    :activa?(idx>=0?`<span class="mz-slot">Tecla ${idx+1}</span>`:`<span class="mz-slot off">Sin asignar</span>`):'';
+  const costo=activa?(i.costo?` · ${i.costo} ${i.unidad}`:' · sin costo'):'';
+  return `<div class="acard mini" data-camino="${camino}"><div class="mz-top">${badge}</div>
+    <div class="acard-camino">${CAMINO_NOMBRE[camino]||''}</div>
+    <div class="mz-ico">${i.ic||ABILITY_ICONS[id]||'⚙'}</div>
+    <div class="acard-nombre">${i.n}</div>
+    <div class="acard-tipo ${i.tipo}">${i.tipo}${costo}</div>
+    <div class="acard-desc">${i.desc}</div></div>`;
+}
+function abrirMazoCartas(){
+  if(!pl||gs!==GS.PLAYING)return;
+  hideAbTip();
+  const L=(pl.abilitiesLearned||[]).filter(id=>buscarCartaPorId(id));
+  const innatas=[{guerrero:'choque_escudo',mago:'proyectiles_magicos',clerigo:'curacion_divina',barbaro:'desatar_furia'}[pl.cls]];
+  if(pl.cls==='mago')innatas.push('escudo_arcano');
+  if(pl.cls==='clerigo')innatas.push('repeler_nomuertos');
+  const activas=L.filter(id=>buscarCartaPorId(id).tipo==='activa');
+  const pasivas=L.filter(id=>buscarCartaPorId(id).tipo!=='activa');
+  const fila=(arr,innata,vacio)=>arr.length?`<div class="mz-row">${arr.map(id=>_cartaMazoHtml(id,innata)).join('')}</div>`:`<div class="mz-vacio">${vacio}</div>`;
+  document.getElementById('mz-sub').textContent=`${L.length} carta${L.length===1?'':'s'} aprendida${L.length===1?'':'s'} · ganás una nueva cada pocos niveles`;
+  document.getElementById('mz-body').innerHTML=
+    `<div class="mz-sec"><div class="mz-h">⭐ INNATAS<small>nacen con tu clase · no ocupan la barra</small></div>${fila(innatas,true,'')}</div>`+
+    `<div class="mz-sec"><div class="mz-h">⚔ CARTAS ACTIVAS<small>se usan con las teclas 1-5 · ${activas.length}</small></div>${fila(activas,false,'Todavía no aprendiste ninguna carta activa.')}</div>`+
+    `<div class="mz-sec"><div class="mz-h">🛡 CARTAS PASIVAS<small>siempre funcionando · ${pasivas.length}</small></div>${fila(pasivas,false,'Todavía no aprendiste ninguna carta pasiva.')}</div>`;
+  gs=GS.CARTAS;show('s-cartas');
+  document.getElementById('s-cartas').scrollTop=0;
+}
+function cerrarMazoCartas(){if(gs===GS.CARTAS){resume();}}
 function buscarCartaPorId(id){
   for(const nivel in (ABILITY_TREE[pl.cls]||{})){
     const c=Object.values(ABILITY_TREE[pl.cls][nivel]).find(c=>c.id===id);
@@ -7752,7 +8059,9 @@ function voluntadExtiendeAplicar(controlado,campo,valor){
   pushWillSpread(controlado.x,controlado.y,elegido.x,elegido.y);
   msg(TEXTS.VOLUNTAD_EXTIENDE_TRIGGER(ET[elegido.type]));
 }
+function magoAtrapado(){return pl&&pl.cls==='mago'&&pl._web&&pl.paralyzed>0;} // el Mago atrapado en telaraña no puede lanzar conjuros (Q, E, 1-5); sí golpea cuerpo a cuerpo a medio daño como el resto de las clases
 function usarBarraSlot(n){
+  if(magoAtrapado()){msg(TEXTS.WEBBED_MAGO);return;}
   if(pl.feared>0){msg(TEXTS.FEARED_BLOCKED);return;}
   if((pl.silenciado||0)>0){msg(TEXTS.SILENCIADO_BLOCKED);return;} // Sello de Silencio (trampa, Ruinas)
   const id=pl.actionBar[n-1];
@@ -7842,6 +8151,7 @@ function usarBarraSlot(n){
 // abilityQ() — tecla Q, la habilidad base/innata PRIMARIA de cada clase. Ninguna de estas
 // vive en la barra de cartas 1-5: nacen con el personaje, no se "eligen" ni se equipan.
 function abilityQ(){
+  if(magoAtrapado()){msg(TEXTS.WEBBED_MAGO);return;}
   if(pl.feared>0){msg(TEXTS.FEARED_BLOCKED);return;}
   if((pl.silenciado||0)>0){msg(TEXTS.SILENCIADO_BLOCKED);return;}
   if(pl.cls==='mago')return magoProyectilesMagicos();
@@ -7853,6 +8163,7 @@ function abilityQ(){
 // segunda innata (Mago con Escudo Arcano, Clérigo con Repeler No-Muertos). El resto no
 // tiene nada en E todavía — castArcaneShield() ya muestra su propio aviso para las demás.
 function abilityE(){
+  if(magoAtrapado()){msg(TEXTS.WEBBED_MAGO);return;}
   if(pl.feared>0){msg(TEXTS.FEARED_BLOCKED);return;}
   if((pl.silenciado||0)>0){msg(TEXTS.SILENCIADO_BLOCKED);return;}
   if(pl.cls==='clerigo')return clericRepelerNoMuertos();
@@ -8394,7 +8705,7 @@ function luzConsagradaPct(){
 // son 30% más efectivas — un solo helper, usado en las 3 fuentes de curación del Clérigo
 // (Curación Divina, Manto de Fe, Latido Sagrado).
 function multCuracionClerigo(){
-  return (pl.res>=4&&(pl.abilitiesLearned||[]).includes('resplandor_reservado'))?RESPLANDOR_RESERVADO_MULT:1;
+  return ((pl.res>=4&&(pl.abilitiesLearned||[]).includes('resplandor_reservado'))?RESPLANDOR_RESERVADO_MULT:1)*runaCuraMul();
 }
 // Nunca en Vano (Clérigo, Comunión, nivel 27): si el +1 de nivel o una Astilla de Hueso
 // Santo se perderían por estar en el tope de Poder Sagrado, en cambio +1 de Inteligencia
@@ -9874,6 +10185,7 @@ function useHeal(){
   }
   let h=15+pl.level*3;
   if(hasRelic('Amuleto de Hueso Bendito'))h=Math.round(h*(1+RELIC_HUESO_PCT)); // Hueso Bendito: +30% (solo pociones, no hechizos)
+  h=Math.max(1,Math.round(h*runaCuraMul())); // Sangre pesada (Runa de Vida): −25% a toda curación
   pl.hp=Math.min(pl.hp+h,pl.maxHp);pl.potions--;
   msg(TEXTS.HEAL_POTION(h));endTurn();
 }
@@ -10354,8 +10666,8 @@ function rollChestLoot(fl,cell){
   // "bendición de cofre" instantánea — separado del roll de pergaminos, no compite con ellos.
   const scrollRoll=Math.random(),C=CHEST_LOOT_CHANCE;
   // Garantía (dic 2026): si ya abriste 3 cofres sin que saliera un Pergamino de Identificación, el 4º lo da seguro.
-  const forzarIdent=(pl.cofresSinIdent||0)>=3;
-  pl.cofresSinIdent=(forzarIdent||(scrollRoll>=C.reveal&&scrollRoll<C.reveal+C.ident))?0:(pl.cofresSinIdent||0)+1;
+  const forzarIdent=false; // garantía del 4º cofre eliminada (dic 2026): la identificación vuelve a depender solo de la tirada
+  pl.cofresSinIdent=0;
   if(forzarIdent){
     pl.identifyScrolls=(pl.identifyScrolls||0)+1;
     msg(TEXTS.PICKUP_IDENT_SCROLL);anything=true;gotNonGold=true;
@@ -10747,7 +11059,7 @@ function tryMove(dx,dy){
       !fl.enemies.some(e=>e.alive&&e.x===nx2&&e.y===ny2);
     if(libre2){pl.x=nx2;pl.y=ny2;}
   }
-  checkTile();updateFOV();checkSecretTell();checkFountainAdjacency();endTurn();
+  checkTile();updateFOV();checkSecretTell();checkFountainAdjacency();mareaWade();endTurn();
 }
 // Tell de Puertas Secretas: al entrar (por primera vez desde otra sala) a una sala que
 // tiene un secreto en sus paredes, un mensaje de ambiente — no dice DÓNDE, solo que hay algo.
@@ -10897,6 +11209,7 @@ function endTurn(){
   statueTick(); // Etapa 3d: el cofre de la Estatua viviente cede al vencer al caballero
   mirrorTick(); // Etapa 3e: el Espejo de escarcha estalla al vencer a tu Reflejo
   soulTick(); // Etapa 3f: el Espejo de las almas se apaga al vencer a los Ecos
+  mareaTick(); // Marea creciente: sube el agua, anguilas, ahogo
   tickBuffs(); // Etapa 3a: efectos temporales de eventos (se congelan con Fractura del Presente porque ese bloque retorna antes)
   // Anti-acumulación de oro: aviso solo cuando la penalización SUBE un escalón (no cada
   // turno) — igual que cualquier otro cambio de estado del juego, se informa una vez.
@@ -11335,7 +11648,7 @@ function tickEnemiesInner(fl){
     // Director/spec — "duplicados estáticos que no se mueven" en vez de espejar el
     // movimiento real, la versión más simple recomendada por la propia auditoría de riesgo).
     if(e.isDecoy)return;
-    if(e.asleep){if(dd===1&&Math.random()<0.25)e.asleep=false;else return;}
+    if(e.asleep){if(dd===1&&pl.runa!=='silencio'&&Math.random()<0.25)e.asleep=false;else return;} // Runa de Silencio: no se despiertan al pasar cerca
     if(e.paralyzed>0){e.paralyzed--;return;} // paralizado por Poción Paralizante
     if(e.inmovilizado>0){e.inmovilizado--;return;} // Grillete de Guerra (Disciplina, nivel 15) — no puede moverse ni atacar
     // Presencia de Mando (Disciplina, nivel 30): 8%/turno de que un enemigo en radio 3
@@ -11417,6 +11730,7 @@ function tickEnemiesInner(fl){
       if(!moved&&dd===1)enAtk(e);
       return;
     }
+    if(E.aquatic){eelAct(fl,e,E,dd);return;} // Anguila: solo nada por casillas inundadas
     // Grifo: regenera vida pasivamente
     if(E.regen&&e.hp<e.maxHp)e.hp=Math.min(e.hp+2,e.maxHp);
     // Hidra de Pantano: regenera cada turno SALVO que el último golpe recibido haya bajado
@@ -12574,6 +12888,7 @@ function showControlsHelp(){
     +hdr('🗺 INTERFAZ')
     +kRow('TAB','Estadísticas','Abre el inventario con la ficha del personaje desplegada al costado (atributos, ataque/defensa, bolsillo, progreso). Dentro del inventario, TAB la muestra u oculta; también está el botón 📊 de arriba.')
     +kRow('M','Mapa','Minimapa del piso con todo lo que ya exploraste.')
+    +kRow('H','Mazo de cartas','Muestra todas tus cartas lado a lado: innatas, activas (con su tecla 1-5) y pasivas, cada una con su descripción completa. También se abre clickeando "Cartas aprendidas" en el panel derecho.')
     +kRow('V','Barra de cartas','Abre el panel para reordenar las habilidades de tu barra 1-5.')
     +kRow('L','Historial','Todos los mensajes de la partida. También se abre clickeando el cuadro de MENSAJES.')
     +kRow('ESC','Menú / Guardar','Pausa, guardado y salida. El juego además autoguarda al usar escaleras — salir NUNCA te mata: el permadeath es solo por muerte en el juego.')
@@ -12923,6 +13238,7 @@ function showBestiaryScreen(mode){
   h+='</div>';
   h+=`<div class="best-section">HABITANTES DE LAS SALAS</div><div class="best-grid">`;
   h+=cardFor('caballero_piedra',ET.caballero_piedra.n,BESTIARY_INFO.caballero_piedra.range,BESTIARY_INFO.caballero_piedra.threat,BESTIARY_INFO.caballero_piedra.flavor,'#c9a227');
+  h+=cardFor('anguila',ET.anguila.n,BESTIARY_INFO.anguila.range,BESTIARY_INFO.anguila.threat,BESTIARY_INFO.anguila.flavor,'#c9a227');
   h+=cardFor('gusano_excavador',ET.gusano_excavador.n,BESTIARY_INFO.gusano_excavador.range,BESTIARY_INFO.gusano_excavador.threat,BESTIARY_INFO.gusano_excavador.flavor,'#c9a227');
   h+=cardFor('reflejo_escarcha',ET.reflejo_escarcha.n,BESTIARY_INFO.reflejo_escarcha.range,BESTIARY_INFO.reflejo_escarcha.threat,BESTIARY_INFO.reflejo_escarcha.flavor,'#80c8f0');
   h+='</div>';
@@ -12961,7 +13277,7 @@ function showBestiaryScreen(mode){
   show('s-bestiary');
   renderBestiaryCanvases();
 }
-const CREATURE_DRAW_FN={reflejo_escarcha:(x,y)=>dReflejo(x,y,'guerrero'),gusano_excavador:(x,y)=>dGusano(x,y),caballero_piedra:(x,y)=>dCaballeroPiedra(x,y,0,false),ratag:dRata,emu:dEmu,kobold:dKobold,goblin:dGoblin,esqueleto:dEsqueleto,cascabel:dCascabel,hobgoblin:dHobgoblin,zombi:dZombi,gnoll:dGnoll,duende:dDuende,orco:dOrco,aquator:dAquator,espectro:dEspectro,ojo:dOjo,hielo:dHielo,ogro:dOgro,centauro:dCentauro,ninfa:dNinfa,troll:dTroll,vampiro:dVampiro,medusa:dMedusa,lich:dLich,grifo:dGrifo,jabberwock:dJabberwock,urvile:dUrvile,mimic:dMimicRevealed,dragon_dorado:(cx,cy)=>dDragonDorado(cx,cy,1),
+const CREATURE_DRAW_FN={anguila:(x,y)=>dAnguila(x,y),reflejo_escarcha:(x,y)=>dReflejo(x,y,'guerrero'),gusano_excavador:(x,y)=>dGusano(x,y),caballero_piedra:(x,y)=>dCaballeroPiedra(x,y,0,false),ratag:dRata,emu:dEmu,kobold:dKobold,goblin:dGoblin,esqueleto:dEsqueleto,cascabel:dCascabel,hobgoblin:dHobgoblin,zombi:dZombi,gnoll:dGnoll,duende:dDuende,orco:dOrco,aquator:dAquator,espectro:dEspectro,ojo:dOjo,hielo:dHielo,ogro:dOgro,centauro:dCentauro,ninfa:dNinfa,troll:dTroll,vampiro:dVampiro,medusa:dMedusa,lich:dLich,grifo:dGrifo,jabberwock:dJabberwock,urvile:dUrvile,mimic:dMimicRevealed,dragon_dorado:(cx,cy)=>dDragonDorado(cx,cy,1),
   aracnido:dAracnido,trasgo_chaman:dTrasgoChaman,troglodita:dTroglodita,
   sapo_gigante:dSapoGigante,grick:dGrick,sanguijuela:dSanguijuela,lagarto_hombre:dHombreLagarto,
   ahogado:dAhogado,bullywug:dBullywug,hidra_pantano:dHidraPantano,
@@ -13749,6 +14065,7 @@ function drawMinimap(){
       base=_mapMix(base,tint,.07);
       if(c.plank==='gap')base='#14101c';else if(c.plank==='rot'&&c.plankRev)base='#b8714a';else if(c.plank)base='#b98a4c';
       CX.fillStyle=base;CX.fillRect(px0,py0,cell+.5,cell+.5);
+      if(fl.flood&&fl.flood.on&&isFlooded(fl,x,y)){CX.fillStyle='rgba(60,140,190,.6)';CX.fillRect(px0,py0,cell+.5,cell+.5);}
       if(cell>=7){CX.strokeStyle='rgba(90,65,35,.20)';CX.lineWidth=.6;CX.strokeRect(px0+.3,py0+.3,cell-.6,cell-.6);}
       if(c.plank&&c.plank!=='gap'&&cell>=6){CX.strokeStyle='rgba(60,35,10,.55)';CX.lineWidth=.8;CX.beginPath();for(let i=1;i<3;i++){CX.moveTo(px0,py0+cell*i/3);CX.lineTo(px0+cell,py0+cell*i/3);}CX.stroke();}
       if(c.web&&cell>=6){CX.strokeStyle='rgba(60,60,60,.45)';CX.lineWidth=.7;CX.beginPath();CX.moveTo(px0,py0);CX.lineTo(px0+cell,py0+cell);CX.moveTo(px0+cell,py0);CX.lineTo(px0,py0+cell);CX.stroke();}
@@ -13784,6 +14101,7 @@ function drawMinimap(){
       }
     }
     (fl.events||[]).forEach(ev=>{if(ev.used||!at(ev.x,ev.y)||!at(ev.x,ev.y).exp)return;icons.push({k:'event',x:ox+ev.x*cell+cell/2,y:oy+ev.y*cell+cell/2,s:Math.max(10,cell*1.3)});addK('event','Evento');});
+    (fl.events||[]).forEach(ev=>{if(ev.id!=='marea'||!ev.used)return;(ev.chests||[]).forEach(ch=>{const cc=at(ch.x,ch.y);if(cc&&cc.evChest){icons.push({k:'event',x:ox+ch.x*cell+cell/2,y:oy+ch.y*cell+cell/2,s:Math.max(10,cell*1.3)});}});});
   }
   // iconos (siempre por encima del terreno)
   icons.forEach(ic=>{const c=at(Math.floor((ic.x-ox)/cell),Math.floor((ic.y-oy)/cell));CX.globalAlpha=surf||!c||c.vis?1:.85;mapIcon(ic.k,ic.x,ic.y,ic.s,ic.o);CX.globalAlpha=1;});
@@ -19777,6 +20095,7 @@ function drawGoldPile(sx,sy,it){
 }
 function drawItems(){
   const fl=floors[cur],{cx:camX,cy:camY}=camXY();
+  if(fl.flood&&fl.flood.on)drawFloodWater(fl,camX,camY);
   // Trampas reveladas (activadas alguna vez)
   (fl.traps||[]).forEach(t=>{
     if(!t.revealed&&!t.devSpawned)return; // dev: las trampas de prueba se ven aunque estén "ocultas"
@@ -19802,6 +20121,7 @@ function drawItems(){
     if(vx<0||vx>=VW||vy<0||vy>=VH||!c||!c.exp)return;
     const sx=vx*TL+TL/2,sy=vy*TL+TL/2,d=EVENT_DEFS[ev.id];
     if(ev.id==='hongos'){drawShroom(sx,sy,ev,c.vis);return;}
+    if(ev.id==='marea'){drawFloodGate(sx,sy,ev,c.vis);return;}
     const a=ev.used?0.35:(c.vis?1:0.55);
     CX.save();CX.globalAlpha=a;
     if(!ev.used){const pu=0.6+0.4*Math.sin(animT*3);const g=CX.createRadialGradient(sx,sy,0,sx,sy,TL*0.75);g.addColorStop(0,`rgba(200,60,50,${0.35*pu})`);g.addColorStop(1,'transparent');CX.fillStyle=g;CX.beginPath();CX.arc(sx,sy,TL*0.75,0,Math.PI*2);CX.fill();}
@@ -19982,7 +20302,7 @@ function drawItems(){
 // (crecen hacia arriba, nunca se hunden en el piso). Valor = escala TOTAL sobre el sprite base (1.0 = tamaño de héroe).
 // Alturas resultantes: Grande ≈1.7–1.9 HU · Enorme ≈2.2 HU (Troll, Grifo, Autómata, Elemental de Fuego) · Golems 2.1→2.7 HU según material · Mini-jefes 2.0–2.8 HU · Jabberwock ≈3.3 HU · Dragón 2.0× (≈5 HU, como antes). Los que ya traen una
 // escala interna en su sprite (Hidra 1.7, Yeti 1.35, Golems 1.45, mini-jefes de dGeneric 1.15) se compensan en SPR_INNER.
-const SIZE_SCALE={ogro:1.1,centauro:1.1,armadura_animada:1.65,guardian_runas:1.75,herrero_maldito:1.65,espiritu_forja:1.6,caballero_piedra:1.4,yeti:1.35,
+const SIZE_SCALE={anguila:1.2,ogro:1.1,centauro:1.1,armadura_animada:1.65,guardian_runas:1.75,herrero_maldito:1.65,espiritu_forja:1.6,caballero_piedra:1.4,yeti:1.35,
   golem_arcilla:1.45,golem_turba:1.55,golem_hielo:1.45,golem_hierro:1.65,golem_acero:1.9,
   troll:1.3,grifo:1.3,automata_hierro:2.1,elemental_fuego:2.1,elemental_hielo:1.55,urvile:1.95,hidra_pantano:1.7,
   rey_goblin:1.75,bruja_verde:1.75,caballero_muerte:2.1,golem_piedra:2.4,tirano_mirada:2.25,
@@ -20007,7 +20327,7 @@ const FOOT_PX={gusano_excavador:[17,18],caballero_piedra:[12,29],reflejo_escarch
 // pies del sprite base: ~14 px bajo el centro de la casilla; un sprite de héroe mide ~30 px de pies a cabeza
 const SPR_FEET=14,SPR_H=30;
 // fase: undefined = todos · 0 = los que están al norte del héroe o a su altura (se dibujan antes que él) · 1 = al sur (después: lo tapan)
-function enemyDrawFn(hType){return ({reflejo_escarcha:(x,y)=>dReflejo(x,y,_drawEnemyRef.reflectCls||pl.cls),gusano_excavador:(x,y)=>dGusano(x,y),caballero_piedra:(x,y)=>dCaballeroPiedra(x,y,_drawEnemyRef.zoneIdx||0,false),ratag:dRata,emu:dEmu,kobold:dKobold,goblin:dGoblin,esqueleto:dEsqueleto,cascabel:dCascabel,hobgoblin:dHobgoblin,zombi:dZombi,gnoll:dGnoll,duende:dDuende,orco:dOrco,aquator:dAquator,espectro:dEspectro,ojo:dOjo,hielo:dHielo,ogro:dOgro,centauro:dCentauro,ninfa:dNinfa,troll:dTroll,vampiro:dVampiro,medusa:dMedusa,lich:dLich,grifo:dGrifo,jabberwock:dJabberwock,urvile:dUrvile,mimic:dMimicRevealed,
+function enemyDrawFn(hType){return ({anguila:(x,y)=>dAnguila(x,y),reflejo_escarcha:(x,y)=>dReflejo(x,y,_drawEnemyRef.reflectCls||pl.cls),gusano_excavador:(x,y)=>dGusano(x,y),caballero_piedra:(x,y)=>dCaballeroPiedra(x,y,_drawEnemyRef.zoneIdx||0,false),ratag:dRata,emu:dEmu,kobold:dKobold,goblin:dGoblin,esqueleto:dEsqueleto,cascabel:dCascabel,hobgoblin:dHobgoblin,zombi:dZombi,gnoll:dGnoll,duende:dDuende,orco:dOrco,aquator:dAquator,espectro:dEspectro,ojo:dOjo,hielo:dHielo,ogro:dOgro,centauro:dCentauro,ninfa:dNinfa,troll:dTroll,vampiro:dVampiro,medusa:dMedusa,lich:dLich,grifo:dGrifo,jabberwock:dJabberwock,urvile:dUrvile,mimic:dMimicRevealed,
         aracnido:dAracnido,trasgo_chaman:dTrasgoChaman,troglodita:dTroglodita,
         sapo_gigante:dSapoGigante,grick:dGrick,sanguijuela:dSanguijuela,lagarto_hombre:dHombreLagarto,
         ahogado:dAhogado,bullywug:dBullywug,hidra_pantano:dHidraPantano,
@@ -20022,6 +20342,7 @@ function drawEnemies(phase,row){
     const vx=e.x-camX,vy=e.y-camY;
     if(vx<0||vx>=VW||vy<0||vy>=VH)return;
     const sx=vx*TL,sy=vy*TL,cx=sx+TL/2,cy=sy+TL/2;
+    if(ET[e.type].aquatic&&dist2(e,pl)>2){drawEelRipple(cx,cy+6,dist2(e,pl)<=5);return;} // sumergida: solo se ven ondas
     const _hT=(hasBuff('halluc')&&!ET[e.type].boss&&!ET[e.type].miniBoss&&!e.eventEcho)?halluType(e):e.type;
     const ES=enemyScaleOf(_hT),big=ES>1.3;
     const _flier=!!ET[_hT].flies,_foot=FOOT_PX[_hT];
@@ -23059,6 +23380,86 @@ function dGusano(cx,cy){
   for(let k=0;k<7;k++){const a=k/7*Math.PI*2;CX.beginPath();CX.moveTo(h.x+Math.cos(a)*4.1,h.y-1+Math.sin(a)*3.2);CX.lineTo(h.x+Math.cos(a+0.25)*2.1,h.y-1+Math.sin(a+0.25)*1.6);CX.lineTo(h.x+Math.cos(a-0.25)*2.1,h.y-1+Math.sin(a-0.25)*1.6);CX.closePath();CX.fill();}
   CX.restore();
 }
+
+function drawFloodWater(fl,camX,camY){
+  for(let vy=0;vy<VH;vy++)for(let vx=0;vx<VW;vx++){
+    const x=vx+camX,y=vy+camY,c=fl.cells[y]?.[x];
+    if(!c||!c.exp||c.t===T.WALL||!isFlooded(fl,x,y))continue;
+    const sx=vx*TL,sy=vy*TL,a=c.vis?1:0.6;
+    CX.fillStyle=`rgba(28,92,132,${0.46*a})`;CX.fillRect(sx,sy,TL,TL);
+    CX.fillStyle=`rgba(90,170,205,${0.16*a*(0.6+0.4*Math.sin(animT*1.5+x*0.9+y*0.7))})`;CX.fillRect(sx,sy,TL,TL);
+    CX.strokeStyle=`rgba(205,238,248,${0.38*a})`;CX.lineWidth=1;
+    for(let k=0;k<2;k++){
+      const yy=sy+TL*(0.28+0.4*k)+h3(x,y,k)*5,ph=animT*2+x*1.3+y*0.8+k*2;
+      CX.beginPath();for(let i=0;i<=6;i++){const px=sx+3+i*(TL-6)/6,py=yy+Math.sin(ph+i*1.1)*1.6;i?CX.lineTo(px,py):CX.moveTo(px,py);}CX.stroke();
+    }
+    // espuma en el borde del frente de la marea
+    if(!isFlooded(fl,x+1,y)||!isFlooded(fl,x-1,y)||!isFlooded(fl,x,y+1)||!isFlooded(fl,x,y-1)){
+      CX.fillStyle=`rgba(235,248,252,${0.35*a})`;
+      if(!isFlooded(fl,x,y+1))CX.fillRect(sx,sy+TL-2,TL,2);
+      if(!isFlooded(fl,x,y-1))CX.fillRect(sx,sy,TL,2);
+      if(!isFlooded(fl,x+1,y))CX.fillRect(sx+TL-2,sy,2,TL);
+      if(!isFlooded(fl,x-1,y))CX.fillRect(sx,sy,2,TL);
+    }
+  }
+}
+function drawFloodGate(sx,sy,ev,vis){ // compuerta: bloque de piedra con rueda de hierro oxidada (cel-shading: luz arriba-izquierda, contorno oscuro)
+  const OUT='#17110c',open=ev.used,spin=open?animT*0.9:0;
+  CX.save();CX.globalAlpha=vis?1:0.6;CX.lineJoin='round';
+  CX.fillStyle='rgba(8,10,14,.45)';CX.beginPath();CX.ellipse(sx,sy+13,13,4,0,0,Math.PI*2);CX.fill(); // sombra de contacto
+  if(!open){const pu=0.6+0.4*Math.sin(animT*3);const g=CX.createRadialGradient(sx,sy,0,sx,sy,TL*0.8);g.addColorStop(0,`rgba(70,160,210,${0.35*pu})`);g.addColorStop(1,'transparent');CX.fillStyle=g;CX.beginPath();CX.arc(sx,sy,TL*0.8,0,Math.PI*2);CX.fill();}
+  // bloque de piedra
+  const bg=CX.createLinearGradient(sx-12,sy-12,sx+12,sy+12);bg.addColorStop(0,'#8b8f94');bg.addColorStop(0.55,'#585d63');bg.addColorStop(1,'#34383d');
+  CX.fillStyle=bg;CX.strokeStyle=OUT;CX.lineWidth=1.6;CX.beginPath();CX.rect(sx-12,sy-10,24,22);CX.fill();CX.stroke();
+  CX.strokeStyle='rgba(235,240,245,.35)';CX.lineWidth=1;CX.beginPath();CX.moveTo(sx-11,sy+10);CX.lineTo(sx-11,sy-9);CX.lineTo(sx+11,sy-9);CX.stroke(); // luz de borde
+  // canal (agua) en la base
+  CX.fillStyle=open?'#2f78a8':'#1b2a34';CX.fillRect(sx-9,sy+5,18,5);
+  if(open){CX.fillStyle='rgba(200,235,248,.7)';for(let i=0;i<3;i++){const t=(animT*1.2+i/3)%1;CX.fillRect(sx-7+i*6,sy+5+t*4,1.6,2);}}
+  // rueda
+  CX.save();CX.translate(sx,sy-1);CX.rotate(spin);
+  const rg=CX.createRadialGradient(-3,-3,1,0,0,9);rg.addColorStop(0,'#c98a52');rg.addColorStop(0.6,'#8a4f2a');rg.addColorStop(1,'#4a2616');
+  CX.strokeStyle=OUT;CX.lineWidth=4.4;CX.beginPath();CX.arc(0,0,7.4,0,Math.PI*2);CX.stroke();
+  CX.strokeStyle=rg;CX.lineWidth=2.6;CX.beginPath();CX.arc(0,0,7.4,0,Math.PI*2);CX.stroke();
+  for(let k=0;k<4;k++){const a=k*Math.PI/2;CX.strokeStyle=OUT;CX.lineWidth=3.4;CX.beginPath();CX.moveTo(0,0);CX.lineTo(Math.cos(a)*7.4,Math.sin(a)*7.4);CX.stroke();CX.strokeStyle='#9a5a30';CX.lineWidth=1.8;CX.stroke();}
+  CX.fillStyle='#7a4a2a';CX.strokeStyle=OUT;CX.lineWidth=1.2;CX.beginPath();CX.arc(0,0,2.4,0,Math.PI*2);CX.fill();CX.stroke();
+  CX.strokeStyle='rgba(255,220,170,.5)';CX.lineWidth=1;CX.beginPath();CX.arc(0,0,6.6,Math.PI*1.05,Math.PI*1.45);CX.stroke(); // luz de borde
+  CX.restore();
+  CX.restore();
+}
+function drawEelRipple(cx,cy,near){ // anguila sumergida: ondas (y la aleta cuando está cerca)
+  CX.save();
+  for(let k=0;k<2;k++){const t=(animT*0.8+k*0.5)%1;CX.strokeStyle=`rgba(210,240,250,${0.5*(1-t)})`;CX.lineWidth=1.2;CX.beginPath();CX.ellipse(cx,cy,5+t*9,2+t*3.5,0,0,Math.PI*2);CX.stroke();}
+  if(near){CX.fillStyle='#164a46';CX.strokeStyle='#0a1c1c';CX.lineWidth=1;CX.beginPath();CX.moveTo(cx-3,cy);CX.lineTo(cx,cy-6+Math.sin(animT*5)*1);CX.lineTo(cx+3,cy);CX.closePath();CX.fill();CX.stroke();}
+  CX.restore();
+}
+function dAnguila(cx,cy){
+  const OUT='#0a1c1c',e=_drawEnemyRef,dir=(e&&e.type==='anguila'&&pl&&pl.x<e.x)?-1:1,t=animT;
+  CX.save();CX.lineJoin='round';CX.lineCap='round';
+  // agua alrededor + sombra de contacto elíptica
+  CX.fillStyle='rgba(20,70,100,.45)';CX.beginPath();CX.ellipse(cx,cy+9,15,5,0,0,Math.PI*2);CX.fill();
+  CX.strokeStyle='rgba(210,240,250,.55)';CX.lineWidth=1;for(let k=0;k<2;k++){const u=(t*0.7+k*0.5)%1;CX.globalAlpha=1-u;CX.beginPath();CX.ellipse(cx,cy+9,9+u*7,3+u*2.4,0,0,Math.PI*2);CX.stroke();}
+  CX.globalAlpha=1;
+  const N=11,segs=[];
+  for(let i=0;i<N;i++){const k=i/(N-1);segs.push({x:cx+dir*(-13+26*k),y:cy+3-Math.sin(k*Math.PI)*4+Math.sin(t*4.5+k*6)*(2.8-1.4*k),r:1.5+3.6*Math.sin(Math.min(1,k*1.15+0.1)*Math.PI*0.62)+(k>0.88?0.6:0)});}
+  // aleta dorsal
+  CX.fillStyle='#1c6a60';CX.strokeStyle=OUT;CX.lineWidth=1.1;CX.beginPath();
+  segs.forEach((s,i)=>{if(i<2||i>8)return;const px=s.x,py=s.y-s.r-1.8-Math.sin(t*6+i)*0.6;i===2?CX.moveTo(px,s.y-s.r*0.6):CX.lineTo(px,py);});
+  CX.lineTo(segs[8].x,segs[8].y-segs[8].r*0.6);CX.closePath();CX.fill();CX.stroke();
+  segs.forEach((s,i)=>{
+    const g=CX.createRadialGradient(s.x-s.r*0.4,s.y-s.r*0.5,0.5,s.x,s.y,s.r*1.15);
+    g.addColorStop(0,'#86d6bd');g.addColorStop(0.5,'#2f8a78');g.addColorStop(1,'#10403c');
+    CX.fillStyle=g;CX.strokeStyle=OUT;CX.lineWidth=1.4;CX.beginPath();CX.arc(s.x,s.y,s.r,0,Math.PI*2);CX.fill();CX.stroke();
+    CX.fillStyle='rgba(224,214,140,.75)';CX.beginPath();CX.ellipse(s.x,s.y+s.r*0.5,s.r*0.55,s.r*0.28,0,0,Math.PI*2);CX.fill(); // vientre claro
+    CX.strokeStyle='rgba(215,250,238,.45)';CX.lineWidth=0.9;CX.beginPath();CX.arc(s.x,s.y,s.r*0.85,Math.PI*1.1,Math.PI*1.5);CX.stroke(); // luz de borde
+  });
+  const h=segs[N-1];
+  // ojo y boca
+  CX.fillStyle='#f4e070';CX.strokeStyle=OUT;CX.lineWidth=0.8;CX.beginPath();CX.arc(h.x+dir*1.6,h.y-1.4,1.5,0,Math.PI*2);CX.fill();CX.stroke();
+  CX.fillStyle=OUT;CX.beginPath();CX.arc(h.x+dir*1.9,h.y-1.4,0.6,0,Math.PI*2);CX.fill();
+  CX.strokeStyle=OUT;CX.lineWidth=1;CX.beginPath();CX.moveTo(h.x+dir*0.5,h.y+1.6);CX.lineTo(h.x+dir*(h.r+1.6),h.y+1.2);CX.stroke();
+  CX.fillStyle='#f2ead8';for(let k=0;k<3;k++){CX.beginPath();const tx=h.x+dir*(1.6+k*1.6);CX.moveTo(tx,h.y+1.4);CX.lineTo(tx+dir*0.6,h.y+3);CX.lineTo(tx+dir*1.2,h.y+1.3);CX.fill();}
+  CX.restore();
+}
 function dGeneric(cx,cy,type,E,isMini){
   let hash=0;for(let i=0;i<type.length;i++)hash=(hash*31+type.charCodeAt(i))>>>0;
   const hue=hash%360;
@@ -24190,6 +24591,7 @@ function drawPanelRaw(){
   {
     const chips=[];
     if(pl.hasOrb)chips.push(['🔮 ¡HUÍ A LA SUPERFICIE!','#c080ff',.5+.5*Math.sin(T*4)]);
+    {const ff=floors[cur]&&floors[cur].flood;if(ff&&ff.on){const pc=Math.min(100,Math.floor(ff.t/ff.total*100));if(ff.t>=ff.total&&isFlooded(floors[cur],pl.x,pl.y))chips.push(['🌊 ¡AHOGÁNDOTE!','#ff5050',.5+.5*Math.sin(T*6)]);else chips.push([`🌊 Marea ${pc}%`,pc>=75?'#e08060':'#5cb8e0']);}}
     if(pl.paralyzed>0)chips.push([`👁 Paralizado (${pl.paralyzed})`,'#a060e0']);
     if(pl.frozen>0)chips.push([`❄ Congelado (${pl.frozen})`,'#60c0e0']);
     if((pl.silenciado||0)>0)chips.push([`🔇 Silenciado (${pl.silenciado})`,'#c080ff']);
@@ -24268,7 +24670,7 @@ function drawPanelRaw(){
     const mg=b=>pl._tiempoPrestadoListo?0:Math.max(1,b-effSpellDiscount());
     const cl=b=>pl.feInagotableTurnos>0?0:(L.includes('fe_compartida')&&!pl.primeraActivaUsadaEstePiso?Math.max(0,b-1):b);
     const curar=pl.feInagotableTurnos>0||(L.includes('plegaria_eficiente')&&!pl.curacionDivinaUsadaEstePiso)?0:1;
-    const cartas=['1-5','Cartas aprendidas',null,'','V ordenar'];
+    const cartas=['1-5','Cartas aprendidas',null,'','H mazo · V ordenar'];
     return pl.cls==='mago'?[['Q','Proyectiles Mágicos',mg(4),'PM'],['E','Escudo Arcano',mg(SHIELD_COST),'PM'],cartas]
       :pl.cls==='clerigo'?[['Q','Curación Divina',curar,'SAG'],['E','Repeler No-Muertos',cl(REPELER_NOMUERTOS_COST),'SAG'],cartas]
       :pl.cls==='barbaro'?[['Q','Desatar Furia',FURY_COST,'FUR'],cartas]
@@ -24580,6 +24982,7 @@ document.addEventListener('keydown',e=>{
     if(e.code==='Digit4'){e.preventDefault();usarBarraSlot(4);return;}
     if(e.code==='Digit5'){e.preventDefault();usarBarraSlot(5);return;}
     if(e.code==='KeyV'){e.preventDefault();renderPanelGestionBarra();return;}
+    if(e.code==='KeyH'){e.preventDefault();abrirMazoCartas();return;} // mazo de cartas: activas + pasivas
     if(e.code==='KeyF'){e.preventDefault();quickUse();return;}   // objeto rápido: usar
     if(e.code==='KeyX'){e.preventDefault();quickCycle();return;} // objeto rápido: cambiar al siguiente
     if(e.code==='KeyC'){e.preventDefault();closeDoor();return;}
@@ -24593,6 +24996,7 @@ document.addEventListener('keydown',e=>{
   if((gs===GS.PAUSED||gs===GS.STATS_PAUSE||gs===GS.INVENTORY||gs===GS.SHOP||gs===GS.MSGLOG||gs===GS.DEV||gs===GS.CONTROLS)&&e.code==='Escape'){resume();gs=GS.PLAYING;return;}
   if(gs===GS.EVENT&&e.code==='Escape'){closeEventDialog();return;}
   if(gs===GS.BESTIARY&&e.code==='Escape'){closeBestiary();return;}
+  if(gs===GS.CARTAS&&(e.code==='Escape'||e.code==='KeyH')){e.preventDefault();cerrarMazoCartas();return;}
   if(gs===GS.INVENTORY&&e.code==='Tab'){e.preventDefault();toggleInvStats();return;}
   if(gs===GS.MINIMAP&&(e.code==='KeyM'||e.code==='Escape')){e.preventDefault();gs=GS.PLAYING;return;}
   if(gs===GS.INVENTORY&&e.code==='KeyE'){resume();gs=GS.PLAYING;return;}
@@ -24617,7 +25021,7 @@ window.addEventListener('blur',stopMoveRepeat); // si se pierde el foco de la ve
     const play=(typeof gs!=='undefined')&&gs===GS.PLAYING;
     B.classList.toggle('tc-play',play);
     B.classList.toggle('tc-on',play&&show);
-    const back=(typeof gs!=='undefined')&&[GS.INVENTORY,GS.MSGLOG,GS.STATS_PAUSE,GS.MINIMAP,GS.BESTIARY,GS.DEV].indexOf(gs)>=0;
+    const back=(typeof gs!=='undefined')&&[GS.INVENTORY,GS.MSGLOG,GS.STATS_PAUSE,GS.MINIMAP,GS.BESTIARY,GS.DEV,GS.CARTAS].indexOf(gs)>=0;
     B.classList.toggle('tc-back',back);
     if(!play||!show)more.classList.remove('open');
     if(play&&typeof quickSel==='function'&&pl){
@@ -24625,7 +25029,19 @@ window.addEventListener('blur',stopMoveRepeat); // si se pierde el foco de la ve
       if(f&&f.getAttribute('data-q')!==k){f.setAttribute('data-q',k);f.innerHTML=qs?(qs.ic+'<small>'+qs.n.replace('Poción de ','').replace('Lasca de ','')+' ×'+qs.cnt+'</small>'):'🎒<small>sin objetos</small>';}
     }
   }
-  setInterval(sync,160);
+  // Los controles táctiles viven SOLO sobre el área del mapa: nunca encima del panel derecho (tablets/celulares apaisados).
+  function fitTouchUI(){
+    try{
+      const r=CV.getBoundingClientRect();if(!r.width)return;
+      const left=Math.max(0,r.left),right=Math.max(0,innerWidth-(r.left+r.width*PX/CW));
+      const tc=document.getElementById('tc'),sh=document.getElementById('tc-show');
+      if(tc){tc.style.left=left+'px';tc.style.right=right+'px';}
+      if(sh){sh.style.right=(right+10)+'px';}
+    }catch(e){}
+  }
+  window.addEventListener('resize',fitTouchUI);window.addEventListener('orientationchange',function(){setTimeout(fitTouchUI,250);});
+  fitTouchUI();
+  setInterval(function(){fitTouchUI();sync();},160);
   document.querySelectorAll('#tc .tcb[data-k],#tc-more .tcb[data-k],#tc-back').forEach(function(btn){
     const code=btn.getAttribute('data-k'),hold=btn.getAttribute('data-hold')==='1',close=btn.getAttribute('data-close')==='1';
     let down=false;
