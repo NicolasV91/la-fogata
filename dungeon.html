@@ -494,7 +494,7 @@ body.fr-on .ab-slot:hover{filter:brightness(1.3);}
       <summary>⌨ Ver controles</summary>
       <div class="kgrid">
         <span><kbd>WASD</kbd><kbd>↑↓←→</kbd> Moverse / atacar</span>
-        <span><kbd>Espacio</kbd> Esperar</span>
+        <span><kbd>Espacio</kbd> Esperar (½ sangrado)</span>
         <span><kbd>Q</kbd> Habilidad</span>
         <span><kbd>E</kbd> 2ª habilidad</span>
         <span><kbd>1</kbd>–<kbd>5</kbd> Barra de cartas</span>
@@ -785,13 +785,13 @@ body.fr-on .ab-slot:hover{filter:brightness(1.3);}
 <div id="tc" aria-hidden="true">
   <div class="tc-pad">
     <span></span><button class="tcb" data-k="ArrowUp" data-hold="1">▲</button><span></span>
-    <button class="tcb" data-k="ArrowLeft" data-hold="1">◀</button><button class="tcb sq" data-k="Space" title="Esperar"><small style="margin:0;font-size:11px;opacity:1">⏳</small></button><button class="tcb" data-k="ArrowRight" data-hold="1">▶</button>
+    <button class="tcb" data-k="ArrowLeft" data-hold="1">◀</button><button class="tcb sq" data-k="Space" title="Esperar un turno (reduce el sangrado a la mitad)"><small style="margin:0;font-size:11px;opacity:1">⏳</small></button><button class="tcb" data-k="ArrowRight" data-hold="1">▶</button>
     <span></span><button class="tcb" data-k="ArrowDown" data-hold="1">▼</button><span></span>
   </div>
   <div class="tc-act">
     <button class="tcb" data-k="KeyE">E<small>2ª hab.</small></button>
     <button class="tcb" data-k="KeyQ">Q<small>habilidad</small></button>
-    <button class="tcb" data-k="KeyR">R<small>disparo</small></button>
+    <button class="tcb" data-k="KeyR" id="tc-r">R<small id="tc-rs">disparo</small></button>
     <button class="tcb sq" id="tc-menu-btn">☰<small>más</small></button>
     <button class="tcb" data-k="KeyB">B<small>buscar</small></button>
     <button class="tcb" data-k="KeyC">🚪<small>cerrar</small></button>
@@ -1412,6 +1412,7 @@ const STAFF_CREPUSCULO_MIN_FLOOR=19,STAFF_CREPUSCULO_CHANCE=0.04;
 const WAND_MIN_FLOOR=8,WAND_GROUND_CHANCE=0.035,WAND_CHEST_CHANCE=0.028;
 // Puertas Secretas + Buscar (spec v1.1, jul 2026)
 const SECRET_ROOM_MIN_FLOOR=4,SECRET_ROOM_CHANCE=0.35,SECRET_PASSAGE_CHANCE=0.30;
+const SEARCH_MAX_SPOT=3,SEARCH_HUNGER_EXTRA=4; // límite de búsquedas seguidas en la misma casilla; hambre extra por búsqueda (total 5 = 5 turnos de comida)
 const SEARCH_CHANCE=0.35; // por secreto adyacente (puerta O trampa), por cada tecla B
 // Laberintos & Cuartos Oscuros (spec v1.1, jul 2026)
 const MAZE_SECRET_PASSAGE_CHANCE=0.40,MAZE_TRAP_MULT=1.5,MAZE_BRAID_RATE=0.18;
@@ -2373,7 +2374,7 @@ const TEXTS={
   SAVE_OUTDATED:'Tu partida es de una versión anterior del juego (el mapa cambió de tamaño) — hay que empezar de nuevo.',
   ENTER_DUNGEON:'✦ Entrás a la mazmorra de Grimhollow.',
   ENTER_DUNGEON_HINT1:'Busca el Grial y el Orbe... y escapá con vida a la superficie.',
-  ENTER_DUNGEON_HINT2:'F=Usar objeto · X=Cambiar objeto · Q=Habilidad · R=Distancia · B=Buscar · C=Cerrar puerta · I=Inventario',
+  ENTER_DUNGEON_HINT2:'F=Usar objeto · X=Cambiar objeto · Q=Habilidad · R=Distancia · B=Buscar · Espacio=Esperar (½ sangrado) · C=Cerrar puerta · I=Inventario',
   STAIR_SOUTH_ONLY:'⛰ Los escalones están del lado sur: rodeá y entrá subiendo desde abajo.',
   START_SURFACE1:'🌲 Despertás en el claro del bosque, a salvo. Acá nadie te ataca: prepará tu viaje.',
   START_SURFACE2:'Visitá las tiendas, el baúl y el Excelsior Transporter. La entrada de Grimhollow está al sur, entre los dos pilares.',
@@ -2780,7 +2781,7 @@ const TEXTS={
   FIRST_AMMO:(t)=>(`🎒 El arma viene con su carcaj: +30 ${t}.`),
   CHEST_AMMO_POUCH:(n,t)=>(`Cofre: bolsa de munición. +${n} ${t}.`),
   NO_RANGED_WEAPON:'No tenés ningún arma a distancia equipada.',
-  NO_AMMO:(t)=>(`No tenés ${t}.`),
+  NO_AMMO:(t)=>(`No te quedan ${t}. Encontrás más en cofres o en la tienda del Enano.`),
   RANGED_TOO_CLOSE:'¡Está muy cerca, imposible atacar a rango!',
   RANGED_HIT:(E,dmg,extra)=>(`🏹 ${E.n} recibe ${dmg}${extra}.`),
   BUY_AMMO:(n,t)=>(`Comprás ${n} ${t}.`),
@@ -2796,6 +2797,8 @@ const TEXTS={
   SEARCH_FOUND_DOOR:(n)=>(n>1?`🔍 ¡Encontrás ${n} puertas secretas!`:'🔍 ¡Encontrás una puerta secreta!'),
   SEARCH_FOUND_TRAP:(n)=>(n>1?`🔍 ¡Encontrás ${n} trampas ocultas!`:'🔍 ¡Encontrás una trampa oculta!'),
   SEARCH_FOUND_BOTH:(nd,nt)=>(`🔍 ¡Encontrás una puerta secreta y una trampa oculta!`),
+  SEARCH_ENEMIES:'🔍 No podés concentrarte con enemigos cerca. (Espacio = esperar un turno)',
+  SEARCH_SPOT_DONE:'🔍 Ya revisaste a fondo este lugar. Movete para buscar en otro.',
   SEARCH_NOTHING:'🔍 Buscás, pero no encontrás nada por acá.',
   TELL_SECRET_ROOM:'❈ Una corriente de aire frío se filtra por algún lado...',
   TELL_SECRET_PASSAGE:'❈ El eco de tus pasos suena hueco en esta sala...',
@@ -10291,7 +10294,9 @@ function fireRanged(){
   target.hp-=dmg;
   pushProjectile(pl.x,pl.y,target.x,target.y,r.ammoType==='flechas'?'#d4a017':'#909090');
   pushFloat(`-${dmg}`,'#ff6030',target.x,target.y);
-  msg(TEXTS.RANGED_HIT(E,dmg,extra));
+  msg(TEXTS.RANGED_HIT(E,dmg,extra)+` (${r.ammoType==='flechas'?'flechas':'piedras'}: ${pl.ammo[r.ammoType]})`);
+  if(pl.ammo[r.ammoType]===5)msg(`⚠ Te quedan solo 5 ${r.ammoType}.`);
+  else if(pl.ammo[r.ammoType]===0)msg(`⚠ Te quedaste sin ${r.ammoType}. Buscá más en cofres o comprá en la tienda.`);
   if(target.hp<=0)killEnemy(target);
   endTurn();
 }
@@ -10370,6 +10375,15 @@ function sellWand(idx){
 // Universal, cualquier clase.
 function searchAdjacent(){
   const fl=floors[cur];
+  // C) Con enemigos despiertos a la vista no podés concentrarte (no gasta turno). Para ganar un turno existe Espacio = Esperar.
+  const _amenaza=fl.enemies.some(e=>e.alive&&!e.asleep&&!e.hidden&&!e.isDecoy&&fl.cells[e.y]?.[e.x]?.vis&&!(ET[e.type].aquatic&&dist2(e,pl)>2));
+  if(_amenaza){msg(TEXTS.SEARCH_ENEMIES);return;}
+  // A) Máximo SEARCH_MAX_SPOT búsquedas seguidas parado en la misma casilla (se reinicia al moverte). No gasta turno.
+  const _s=pl._srch;
+  if(!_s||_s.x!==pl.x||_s.y!==pl.y||_s.fi!==cur)pl._srch={x:pl.x,y:pl.y,fi:cur,n:0};
+  if(pl._srch.n>=SEARCH_MAX_SPOT){msg(TEXTS.SEARCH_SPOT_DONE);return;}
+  pl._srch.n++;
+  spendHunger(SEARCH_HUNGER_EXTRA); // B) buscar cansa: 5 de hambre en total por búsqueda (un turno normal gasta 1)
   let foundDoor=0,foundTrap=0;
   const foundB1=bridgeSearch(fl),foundB2=shroomSearch(fl),foundBridge=foundB1||foundB2; // Etapa 3h/3i: puente (tablones podridos) y racimos de hongos de la sala (100%); se evalúan los dos
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
@@ -12581,7 +12595,7 @@ const INV_ICON={ // iconos de casilla vacía (viewBox 24)
 };
 function invEmptyIcon(k){return `<svg class="ds-empty" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${INV_ICON[k]||''}</svg>`;}
 function invStatList(item){
-  return [item.atk?`ATK+${item.atk+(item.mod||0)}`:null,item.rAtk?`ALC.ATK ${item.rAtk+(item.mod||0)}`:null,item.def?`DEF+${item.def+(item.mod||0)}`:null,item.con?`CON+${item.con}`:null,item.int?`INT+${item.int}`:null,item.regenAmt?`REGEN+${item.regenAmt}`:null,item.mpPerLevel?`+${item.mpPerLevel} PM máx/nivel`:null,item.mpFlat?`+${item.mpFlat} PM máx`:null,item.magicDmgBonus?`+${item.magicDmgBonus} daño mágico`:null,item.spellDiscount?`-${item.spellDiscount} PM hechizos`:null].filter(Boolean);
+  return [item.atk?`ATK+${item.atk+(item.mod||0)}`:null,item.rAtk?`ALC.ATK ${item.rAtk+(item.mod||0)}`:null,item.def?`DEF+${item.def+(item.mod||0)}`:null,item.con?`CON+${item.con}`:null,item.int?`INT+${item.int}`:null,item.regenAmt?`REGEN+${item.regenAmt}`:null,item.mpPerLevel?`+${item.mpPerLevel} PM máx/nivel`:null,item.mpFlat?`+${item.mpFlat} PM máx`:null,item.magicDmgBonus?`+${item.magicDmgBonus} daño mágico`:null,item.spellDiscount?`-${item.spellDiscount} PM hechizos`:null,item.ammoType?`${item.ammoType.toUpperCase()}: ${(pl.ammo&&pl.ammo[item.ammoType])||0}/${AMMO_CAP}`:null].filter(Boolean);
 }
 function invPrimary(item){
   if(item.atk)return['atk',item.atk+(item.mod||0)];
@@ -12766,7 +12780,7 @@ function showInventory(){
   const body=document.getElementById('inv-body');
   const row=(slot,item,idx,equipped)=>{
     const unid=isMagical(item)&&!item.identified; // F2-002: ✨ sin abrir
-    const stats=unid?'¿?':([item.atk?`ATK+${item.atk+(item.mod||0)}`:null,item.rAtk?`ALC.ATK ${item.rAtk+(item.mod||0)}`:null,item.def?`DEF+${item.def+(item.mod||0)}`:null,item.con?`CON+${item.con}`:null,item.int?`INT+${item.int}`:null,item.regenAmt?`REGEN+${item.regenAmt}`:null,item.mpPerLevel?`+${item.mpPerLevel} PM máx/nivel`:null,item.mpFlat?`+${item.mpFlat} PM máx`:null,item.magicDmgBonus?`+${item.magicDmgBonus} daño mágico`:null,item.spellDiscount?`-${item.spellDiscount} PM hechizos`:null].filter(Boolean).join(' ')||'—');
+    const stats=unid?'¿?':([item.atk?`ATK+${item.atk+(item.mod||0)}`:null,item.rAtk?`ALC.ATK ${item.rAtk+(item.mod||0)}`:null,item.def?`DEF+${item.def+(item.mod||0)}`:null,item.con?`CON+${item.con}`:null,item.int?`INT+${item.int}`:null,item.regenAmt?`REGEN+${item.regenAmt}`:null,item.mpPerLevel?`+${item.mpPerLevel} PM máx/nivel`:null,item.mpFlat?`+${item.mpFlat} PM máx`:null,item.magicDmgBonus?`+${item.magicDmgBonus} daño mágico`:null,item.spellDiscount?`-${item.spellDiscount} PM hechizos`:null,item.ammoType?`${item.ammoType.toUpperCase()}: ${(pl.ammo&&pl.ammo[item.ammoType])||0}/${AMMO_CAP}`:null].filter(Boolean).join(' ')||'—');
     const style=unid?'color:#c060ff;':itemStyle(item);
     const loreLine=(!unid&&item.desc)?`<div style="font-size:9px;font-style:italic;color:#8a7040;padding:0 0 2px 22px;">"${item.desc}"</div>`:'';
     let action;
@@ -12874,7 +12888,7 @@ function showControlsHelp(){
   document.getElementById('controls-body').innerHTML=
     hdr('🚶 MOVIMIENTO Y TURNOS')
     +kRow('Flechas / WASD','Moverse y atacar','Moverte hacia un enemigo adyacente lo ataca. Mantener apretada la tecla repite el movimiento. También podés clickear/tocar una casilla adyacente.')
-    +kRow('Espacio / .','Esperar','Pasás el turno sin moverte. El mundo se mueve igual: hambre, enemigos y estados avanzan.')
+    +kRow('Espacio / .','Esperar','Pasás el turno sin moverte. El mundo se mueve igual: hambre, enemigos y estados avanzan. Esperar REDUCE A LA MITAD el daño del sangrado (igual que caminar sin combatir).')
     +skills
     +hdr('🎒 OBJETOS Y CONSUMIBLES')
     +kRow('F','Usar objeto rápido','Usa el objeto marcado en el recuadro 🎒 del panel lateral: Poción de Vida (cura 15 + nivel×3 de HP), Poción de Maná (Mago, +8 PM), Poción de Fuego (14-25 de daño), Poción Paralizante (3 turnos) o Lasca de Hielo Eterno (congela 5 turnos). Las arrojadizas van al enemigo visible más cercano (rango 6). También se usa clickeando el recuadro.')
@@ -12883,7 +12897,7 @@ function showControlsHelp(){
     +kRow('(en F)','Hongos cosechados','Se eligen con X como cualquier objeto rápido; al usarlos abrís tu bolsa y comés uno (gasta un turno). Se cosechan en la sala de Hongos luminosos (Zona 2); buscá con B dentro de la sala para saber qué hace cada color.')
     +kRow('I','Inventario','Equipar y vender repuestos, leer pergaminos, usar varitas, comer raciones. Tope de '+INVENTORY_CAP+' repuestos de equipo.')
     +hdr('🧭 EXPLORACIÓN Y COMBATE A DISTANCIA')
-    +kRow('B','Buscar','Revisás las casillas adyacentes buscando puertas secretas y trampas ocultas. Cuesta un turno y puede fallar — insistí donde el eco suene hueco.')
+    +kRow('B','Buscar','Revisás las casillas adyacentes buscando puertas secretas y trampas ocultas (35% por cada una). Cuesta un turno y 5 de hambre, máximo 3 veces seguidas en la misma casilla (movete para reiniciar) y no podés con enemigos despiertos a la vista — para ganar un turno, usá Espacio.')
     +kRow('R','Disparo a distancia','Dispara tu arma a distancia (con munición) al enemigo visible más cercano en rango y línea de visión. No podés apuntarle a un enemigo pegado a vos — pero sí disparar por encima de él a los del fondo, comiéndote sus golpes.')
     +hdr('🗺 INTERFAZ')
     +kRow('TAB','Estadísticas','Abre el inventario con la ficha del personaje desplegada al costado (atributos, ataque/defensa, bolsillo, progreso). Dentro del inventario, TAB la muestra u oculta; también está el botón 📊 de arriba.')
@@ -24378,6 +24392,20 @@ function hudChip(x,y,txt,col,h,pulse){
   return w;
 }
 // ── Iconos vectoriales (caja unitaria [-1,1], contorno oscuro + degradado luz arriba-izquierda) ──
+function hudAmmoIcon(cx,cy,k,arrow){
+  CX.save();CX.translate(cx,cy);CX.scale(k,k);CX.lineCap='round';CX.lineJoin='round';
+  if(arrow){
+    CX.strokeStyle='#0c0602';CX.lineWidth=3.6;CX.beginPath();CX.moveTo(-7,6);CX.lineTo(6,-7);CX.stroke();
+    CX.strokeStyle='#e0c080';CX.lineWidth=2;CX.beginPath();CX.moveTo(-7,6);CX.lineTo(6,-7);CX.stroke();
+    CX.fillStyle='#d8d8e0';CX.strokeStyle='#0c0602';CX.lineWidth=1;CX.beginPath();CX.moveTo(8.5,-9.5);CX.lineTo(2.5,-6.5);CX.lineTo(5.5,-3.5);CX.closePath();CX.fill();CX.stroke();
+    CX.fillStyle='#c04030';CX.beginPath();CX.moveTo(-8,7);CX.lineTo(-4,3);CX.lineTo(-7,1.5);CX.closePath();CX.fill();CX.stroke();
+    CX.beginPath();CX.moveTo(-8,7);CX.lineTo(-3.5,4.5);CX.lineTo(-5.5,9);CX.closePath();CX.fillStyle='#e8a050';CX.fill();CX.stroke();
+  }else{
+    const g=CX.createRadialGradient(-2,-3,1,0,0,8);g.addColorStop(0,'#d0d0d8');g.addColorStop(1,'#5a5a64');
+    CX.fillStyle=g;CX.strokeStyle='#0c0602';CX.lineWidth=1.2;CX.beginPath();CX.ellipse(0,1,7,6,-.3,0,7);CX.fill();CX.stroke();
+  }
+  CX.restore();
+}
 function hudIcon(k,cx,cy,s,col){
   const u=s/2;CX.save();CX.translate(cx,cy);CX.scale(u,u);CX.lineJoin='round';CX.lineCap='round';CX.lineWidth=.17;CX.strokeStyle='rgba(12,6,2,.95)';
   const G=(a,b)=>{const q=CX.createLinearGradient(-.8,-.9,.8,.9);q.addColorStop(0,a);q.addColorStop(1,b);return q;};
@@ -24580,6 +24608,10 @@ function drawPanelRaw(){
       sp.slice(0,2).forEach((esp,i)=>mini('skull','#b8b8ff',`ESPÍRITU${sp.length>1?' '+(i+1):''}`,`${esp.hp}/${esp.maxHp} · ${esp.turnos}t`,esp.maxHp>0?esp.hp/esp.maxHp:0));
       if(sp.length>2)hudTxt(`+${sp.length-2} espíritus más`,x0+iw,y+7,`9px ${HUD_M}`,'#b8b8ff','right');
     }
+    if(pl.ranged&&pl.ranged.ammoType){ // MUNICIÓN: fila propia con barra y contador grande (dic 2026) — antes era una pastilla chica
+      const at=pl.ranged.ammoType,n=pl.ammo[at]||0,low=n<=5,pu=low?(.5+.5*Math.sin(T*(n===0?7:4))):0;
+      mini(at==='flechas'?(cx,cy,k)=>{hudAmmoIcon(cx,cy,k||1,true);}:(cx,cy,k)=>{hudAmmoIcon(cx,cy,k||1,false);},low?'#e84848':(at==='flechas'?'#d4a017':'#a0a0a8'),at==='flechas'?'FLECHAS':'PIEDRAS',`${n}/${AMMO_CAP}`,n/AMMO_CAP);
+    }
     if(pl.level>=MAX_LEVEL)row(10.2,'star',{c:'#c9a227',f:1,l:'EXP',v:'NIVEL MÁXIMO'});
     else row(10.2,'star',{c:'#3a7fd8',f:pl.xp/pl.xpNext,l:'EXP',v:`${pl.xp}/${pl.xpNext}`});
     y+=3;
@@ -24599,7 +24631,6 @@ function drawPanelRaw(){
     (pl.buffs||[]).forEach(b=>{if(b.turns>0)chips.push([`${b.label} (${b.turns})`,b.bad?'#d86a6a':'#74d894']);});
     {const sl=floors[cur]&&floors[cur].seal;if(sl&&sl.known)chips.push([sl.open?'🔓 Sello abierto':`🔒 ${sl.nameKnown?sl.name:'Piezas'}: ${sl.have}/${sl.need}`,sl.open?'#80d080':'#e0a050']);}
     (pl.keys||[]).forEach((n,i)=>{if(n>0)chips.push([`🗝 ${KEY_SHORT[i]} ×${n}`,KEY_COLS[i][0]]);});
-    if(pl.ranged&&pl.ranged.ammoType){const n=pl.ammo[pl.ranged.ammoType];chips.push([`🏹 ${pl.ranged.n}: ${n} ${pl.ranged.ammoType}`,n<=5?'#e84848':'#b8a070']);}
     if(pl.hasResurrection)chips.push(['✟ Resurrección lista','#f5d87e',.5+.5*Math.sin(T*2)]);
     let cx=x0,rows=0;
     for(const [t,col,p] of chips){
@@ -25024,6 +25055,7 @@ window.addEventListener('blur',stopMoveRepeat); // si se pierde el foco de la ve
     const back=(typeof gs!=='undefined')&&[GS.INVENTORY,GS.MSGLOG,GS.STATS_PAUSE,GS.MINIMAP,GS.BESTIARY,GS.DEV,GS.CARTAS].indexOf(gs)>=0;
     B.classList.toggle('tc-back',back);
     if(!play||!show)more.classList.remove('open');
+    if(play&&pl){const rs=document.getElementById('tc-rs');if(rs){const t=(pl.ranged&&pl.ranged.ammoType)?('×'+(pl.ammo[pl.ranged.ammoType]||0)):'disparo';if(rs.textContent!==t)rs.textContent=t;}}
     if(play&&typeof quickSel==='function'&&pl){
       const qs=quickSel(),f=document.getElementById('tc-qf'),k=qs?qs.ic+'|'+qs.cnt+'|'+qs.n:'x';
       if(f&&f.getAttribute('data-q')!==k){f.setAttribute('data-q',k);f.innerHTML=qs?(qs.ic+'<small>'+qs.n.replace('Poción de ','').replace('Lasca de ','')+' ×'+qs.cnt+'</small>'):'🎒<small>sin objetos</small>';}
