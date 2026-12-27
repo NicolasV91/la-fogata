@@ -2656,7 +2656,7 @@ const TEXTS={
   TRAP_SELLO_SILENCIO_RESISTIDO:'🔇 Un sello de silencio se activa, pero lo resistís.',
   TRAP_PORTAL:(d)=>(`🌀 ¡Portal errático! Te teletransportás y la inestabilidad te hiere: -${d} HP.`),
   SILENCIADO_BLOCKED:'🔇 Estás silenciado: no podés usar habilidades.',
-  ENTER_FLOOR:()=>(`✦ Piso ${pl.floor}.`),
+  ENTER_FLOOR:()=>(`✦ Piso ${pl.floor}.`+(floors[cur]&&floors[cur].ventisca?' ❄ Una ventisca aúlla entre las catacumbas… (visión reducida a 3 casillas; oro y XP +25%)':'')),
   SEAL_BLOCKED:(sl)=>sl.have>0&&sl.nameKnown?`🔒 El sello no cede. Faltan ${sl.need-sl.have} de ${sl.need} piezas (${sl.name}).`:`🔒 La escalera está sellada. Hay que reunir ${sl.need} piezas repartidas por este piso, cada una custodiada por un golem.`,
   SEAL_PIECE:(sl,it)=>sl.known?`🗝 ${it.name} (${sl.have}/${sl.need}).`:`🗝 Recogés ${it.name}. Parece parte de algo más grande...`,
   SEAL_OPENED_BLIND:()=>`🔓 Se oye un crujido lejano: algo en este piso acaba de ceder.`,
@@ -3223,6 +3223,7 @@ function placeLockedDoor(fl,fi){
   }
   return false;
 }
+let _tbEnemy=false,_pondHit=false; // Estanque helado: _tbEnemy=true mientras actúan los enemigos (evitan el hielo); _pondHit=el jugador recibió un golpe este turno
 let _tbFlyer=false; // Puente que cruje: true mientras actúa un enemigo volador (cruza tablones podridos y huecos)
 function tileBlocked(tc,fl,seeThrough){
   if(!tc)return true;
@@ -3236,6 +3237,8 @@ function tileBlocked(tc,fl,seeThrough){
   // Puente que cruje (Etapa 3h): los huecos y los tablones podridos no se pisan (el tablón podrido OCULTO se
   // bloquea acá para los enemigos; el jugador lo pisa sin saberlo: ver tryMove). seeThrough = línea de tiro/visión.
   if(tc.plank&&!seeThrough&&!_tbFlyer&&(tc.plank==='gap'||tc.plank==='rot'))return true;
+  if(tc.water&&!seeThrough&&!_tbFlyer)return true; // Estanque helado: agua helada (hielo roto), nadie la pisa salvo los voladores
+  if(tc.pond&&!seeThrough&&_tbEnemy&&!_tbFlyer)return true; // los enemigos terrestres evitan pisar el hielo
   return false;
 }
 
@@ -4504,7 +4507,8 @@ function updateFOV(){
   // (el Ojo Flotante pegado a la pared se ve al llegar a su lado).
   const playerRoom=fl.rooms?.find(r=>pl.x>=r.x&&pl.x<r.x+r.w&&pl.y>=r.y&&pl.y<r.y+r.h);
   const playerInDark=!!(playerRoom&&playerRoom.dark);
-  const R=playerInDark?1:Math.max(1,FOV+(pl.level>4?1:0)+(pl.level>8?1:0)-(pl.runa==='ayuno'?1:0)); // Ojos hundidos (Runa de Ayuno): −1 casilla de visión
+  const R0=playerInDark?1:Math.max(1,FOV+(pl.level>4?1:0)+(pl.level>8?1:0)-(pl.runa==='ayuno'?1:0)); // Ojos hundidos (Runa de Ayuno): −1 casilla de visión
+  const R=fl.ventisca?Math.min(R0,VENTISCA_FOV):R0; // Ventisca: visión máx. 3
   let peekedDarkRoom=null;
   for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){
     if(dx*dx+dy*dy>R*R)continue;
@@ -4568,8 +4572,9 @@ function floorTheme(){const z=currentZone();if(VIEW3D){const P=pal3d();return{wa
 // PLAYER
 //   destino conceptual: player/player.js — stats, nivel, hambre, muerte
 // ══════════════════════════════════════════════════════════════════
-function effAtk(){return SLOTS.reduce((s,sl)=>s+pl[sl.key].atk+(pl[sl.key].mod||0),0);}
-function effDef(){const b=SLOTS.reduce((s,sl)=>s+pl[sl.key].def+(pl[sl.key].mod||0),0);const m=buffMul('def');return m===1?b:Math.max(0,Math.round(b*m));} // m: bendición/maldición de eventos (Etapa 3)
+function effAtk(){return SLOTS.reduce((s,sl)=>s+pl[sl.key].atk+(pl[sl.key].mod||0),0)+((pl.crelic&&pl.crelic.zone===3&&pl.weapon)?1:0);} // Planos de la Fragua: arma +1
+function effDef(){const b=SLOTS.reduce((s,sl)=>s+pl[sl.key].def+(pl[sl.key].mod||0),0)+((pl.crelic&&pl.crelic.zone===3&&pl.armor&&pl.armor.def>0)?1:0); // Planos de la Fragua: armadura +1
+  const m=buffMul('def');return m===1?b:Math.max(0,Math.round(b*m));} // m: bendición/maldición de eventos (Etapa 3)
 // ── RESTRICCIÓN DE EQUIPO DEL MAGO (estilo D&D) ────────────────────────
 // El Mago no entrena con armas marciales pesadas ni armadura metálica: solo Daga/Espada
 // Corta (tier ≤2), y en el resto de slots físicos solo cuero o madera (tier ≤1). Las
@@ -4681,18 +4686,20 @@ const EVENT_GENERIC_PER_RUN=4, EVENT_MAX_PER_FLOOR=2;
 const EVENT_DEFS={
   sangre:{n:'Altar de Sangre',ico:'🩸',impl:true},
   fuente:{n:'Fuente de los Deseos',ico:'⛲',impl:true}, fogata:{n:'Fogata abandonada',ico:'🔥',impl:true},
-  cadaver:{n:'Cadáver de aventurero',ico:'💀',impl:false,minFloor:4}, doscofres:{n:'Dos cofres',ico:'📦',impl:true},
+  cadaver:{n:'Superviviente herido',ico:'🩹',impl:true,minFloor:4}, doscofres:{n:'Dos cofres',ico:'📦',impl:true},
   estatua:{n:'Estatua viviente',ico:'🗿',impl:true}, emboscada:{n:'Sala de la Emboscada',ico:'⚔',impl:true},
   tesoro:{n:'Sala del Tesoro',ico:'💰',impl:true}, errante:{n:'Mercader errante',ico:'🧳',impl:false,noFixedMerchant:true},
   nido:{n:'Nido de ratas',ico:'🐀',impl:true}, hueco:{n:'Hueco del Gusano',ico:'🕳',impl:true}, idolo:{n:'Ídolo goblin',ico:'👺',impl:true},
   puente:{n:'Puente que cruje',ico:'🌉',impl:true}, hongos:{n:'Hongos luminosos',ico:'🍄',impl:true}, marea:{n:'Marea creciente',ico:'🌊',impl:true,onlyFloors:[7,8]},
-  cripta:{n:'Cripta que se abre',ico:'🪦',impl:true}, estanque:{n:'Estanque helado',ico:'🧊',impl:false}, espejoE:{n:'Espejo de escarcha',ico:'🪞',impl:true}, ventisca:{n:'Ventisca',ico:'❄',impl:false},
-  circulo:{n:'Círculo rúnico',ico:'🔵',impl:false}, runas:{n:'Altar de runas',ico:'🔷',impl:true}, almas:{n:'Espejo de las almas',ico:'👻',impl:true}
+  cripta:{n:'Cripta que se abre',ico:'🪦',impl:true}, estanque:{n:'Estanque helado',ico:'🧊',impl:true}, espejoE:{n:'Espejo de escarcha',ico:'🪞',impl:true}, ventisca:{n:'Ventisca',ico:'❄',impl:true,onlyFloors:[13,16,17]},
+  circulo:{n:'Círculo rúnico',ico:'🔵',impl:true}, runas:{n:'Altar de runas',ico:'🔷',impl:true}, almas:{n:'Espejo de las almas',ico:'👻',impl:true}
 };
+let _cadZone=null; // zona elegida al repartir (uniforme entre las zonas posibles), para que cada NPC aparezca parejo
 function eventEligibleFloor(id,floor){
   const d=EVENT_DEFS[id];if(!d)return false;
   if(d.minFloor&&floor<d.minFloor)return false;
   if(d.noFixedMerchant&&(floor-1)%3===1)return false; // el Enano fijo está en fi%3===1
+  if(id==='cadaver'&&(!cadaverFloorOK(floor-1)||(_cadZone!==null&&sealZoneIdx(floor-1)!==_cadZone)))return false; // necesita un piso de reliquia 2-4 más abajo
   return true;
 }
 // Reparto de la partida: devuelve [{id,floor}] (floor 1-based). Orden: firmas y eventos de zona
@@ -4710,6 +4717,8 @@ function dealEvents(){
   const deck=EVENT_GENERIC_DECK.slice();
   for(let i=deck.length-1;i>0;i--){const j=rnd(i+1);[deck[i],deck[j]]=[deck[j],deck[i]];}
   const hand=deck.slice(0,EVENT_GENERIC_PER_RUN),placed=[];
+  _cadZone=null;
+  if(hand.includes('cadaver')){const zs=[0,1,2,3,4].filter(z=>(EVENT_FLOORS[z+1]||[]).some(f=>f>=EVENT_DEFS.cadaver.minFloor&&cadaverFloorOK(f-1)));_cadZone=zs.length?zs[rnd(zs.length)]:null;}
   const empty=allF.filter(f=>!ev[f].length);
   for(let i=empty.length-1;i>0;i--){const j=rnd(i+1);[empty[i],empty[j]]=[empty[j],empty[i]];}
   for(const f of empty){
@@ -4825,7 +4834,8 @@ function openEventChest(fl,cell){
   cell.evChest=null;
   if(ev){
     ev.opens=(ev.opens||0)+1;
-    if(c.ev==='doscofres'||c.ev==='nido'||c.ev==='estatua'||c.ev==='hueco')ev.used=true; // el bueno ya se abrió
+    if(c.ev==='doscofres'||c.ev==='nido'||c.ev==='estatua'||c.ev==='hueco'||c.ev==='estanque')ev.used=true; // el bueno ya se abrió
+    if(c.ev==='estanque'&&!ev.broken){ev.escape=ev.escapeTotal+1;msg(`🧊 ¡El hielo empieza a agrietarse! Tenés ${ev.escapeTotal} turnos para volver a la piedra firme antes de que se hunda todo el estanque.`);flash=300;flashCol='#a0d8f0';}
     if(c.ev==='tesoro'){
       if(ev.opens>=ev.nChests)ev.used=true;
       if(ev.opens===2){
@@ -5081,10 +5091,11 @@ function cryptOpen(fl,cell,ev){
 }
 function placeEvents(){
   for(let fi=0;fi<NF;fi++)floors[fi].events=[];
-  const deal=dealEvents();
+  const deal=dealEvents(),later=[];
   deal.forEach(d=>{
     if(!EVENT_DEFS[d.id].impl)return;
     const fl=floors[d.floor-1];if(!fl)return;
+    if(d.id==='cadaver'){later.push(d);return;} // necesita los demás eventos ya colocados (sala de la reliquia libre)
     if(d.id==='doscofres'||d.id==='tesoro'){placeChestEvent(fl,d.floor-1,d);return;}
     if(d.id==='emboscada'){placeAmbush(fl,d.floor-1);return;}
     if(d.id==='nido'){placeNest(fl);return;}
@@ -5096,9 +5107,13 @@ function placeEvents(){
     if(d.id==='puente'){placeBridge(fl,d.floor-1);return;}
     if(d.id==='hongos'){placeShrooms(fl,d.floor-1);return;}
     if(d.id==='marea'){placeMarea(fl,d.floor-1);return;}
+    if(d.id==='circulo'){placeCircles(fl,d.floor-1);return;}
+    if(d.id==='ventisca'){placeVentisca(fl);return;}
+    if(d.id==='estanque'){placeEstanque(fl,d.floor-1);return;}
     const spot=pickEventSpot(fl);if(!spot)return;
     fl.events.push({id:d.id,x:spot.x,y:spot.y,roomIdx:spot.roomIdx,used:false});
   });
+  later.forEach(d=>{if(placeCadaver(floors[d.floor-1],d.floor-1))return;const z=sealZoneIdx(d.floor-1);const alt=EVENT_FLOORS[z+1]?EVENT_FLOORS[z+1].map(f=>f-1).filter(f=>f!==d.floor-1&&cadaverFloorOK(f)&&(floors[f].events||[]).length<EVENT_MAX_PER_FLOOR):[];for(let i=alt.length-1;i>0;i--){const j=rnd(i+1);[alt[i],alt[j]]=[alt[j],alt[i]];}for(const f of alt)if(placeCadaver(floors[f],f))return;});
 }
 function eventAt(fl,x,y){return (fl.events||[]).find(e=>e.x===x&&e.y===y);}
 // ── Diálogo de elección genérico (reutiliza el estilo de la tienda) ──
@@ -5136,7 +5151,7 @@ function addBuff(id,kind,mul,turns,label,bad){
 }
 function goldFound(x){return stochRound(x*buffMul('gold'));} // oro encontrado (kills/cofres/suelo) con el Ídolo goblin
 function goldFoundInt(n){return goldFound(n);}
-function buffMul(kind){let m=1;for(const b of (pl.buffs||[]))if(b.kind===kind&&b.turns>0)m*=b.mul;return m;}
+function buffMul(kind){let m=1;for(const b of (pl.buffs||[]))if(b.kind===kind&&b.turns>0)m*=b.mul;if(pl.crelic)m*=relicBuffMul(kind);return m;}
 function tickBuffs(){
   if(!pl.buffs||!pl.buffs.length)return;
   for(const b of pl.buffs)if(b.kind==='poison'&&b.turns>0&&pl.hp>1){pl.hp-=1;pushFloat('☠-1','#70c040',pl.x,pl.y);} // Hongo verde: 1 HP/turno, nunca mata
@@ -5391,6 +5406,714 @@ function eelAct(fl,e,E,dd){
   }
 }
 
+// ═══ 🔵 CÍRCULO RÚNICO (Zona 4, firma fija en los pisos 19/21/22/23) ═══ 4 círculos por piso = 2 pares (A↔B, C↔D).
+// Cada círculo lleva SIEMPRE a su gemelo y viceversa; usos ilimitados y gratis; pide confirmación. Los extremos de cada par
+// quedan a ≥ CIRCULO_MIN_DIST pasos por camino real (si el piso no da, a la mayor distancia posible). El par se marca en el
+// minimapa recién al usarlo. Los enemigos no los usan. No cuentan como atajo a la bajada: nunca en salas con escaleras.
+const CIRCULO_MIN_DIST=40,CIRCULOS_POR_PISO=4;
+function placeCircles(fl,fi){
+  const W=fl.cells[0].length;
+  const SP=new Set([T.SD,T.SU,T.GRAIL,T.MERCH,T.ORB,T.EXIT,T.FOUNTAIN,T.WISP,T.SARCO,T.FORGE,T.TOME,T.CHEST,T.GOLDDOOR,T.SECRET]);
+  const used=new Set((fl.events||[]).map(e=>e.roomIdx));
+  const free=(x,y)=>fl.cells[y]?.[x]?.t===T.FLOOR&&!fl.cells[y][x].plank&&!fl.items.some(i=>i.x===x&&i.y===y)&&!fl.enemies.some(e=>e.alive&&e.x===x&&e.y===y)&&!(fl.traps||[]).some(t=>t.x===x&&t.y===y)&&!(fl.events||[]).some(e=>e.x===x&&e.y===y);
+  const r0=fl.rooms[0],start={x:r0.x+(r0.w>>1),y:r0.y+(r0.h>>1)};
+  const reach=mareaBFS(fl,start.x,start.y,null); // solo salas alcanzables sin puertas secretas
+  const cands=[];
+  fl.rooms.forEach((r,ri)=>{
+    if(ri===0||r.isSecretRoom||used.has(ri))return;
+    if(reach[(r.x+(r.w>>1))+(r.y+(r.h>>1))*W]<0)return;
+    for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)if(SP.has(fl.cells[y]?.[x]?.t))return;
+    if(fl.items.some(i=>i.type==='sealpiece'&&i.x>=r.x&&i.x<r.x+r.w&&i.y>=r.y&&i.y<r.y+r.h))return;
+    const spots=[];for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)if(free(x,y))spots.push({x,y});
+    if(!spots.length)return;
+    const c=spots.find(s=>s.x===(r.x+(r.w>>1))&&s.y===(r.y+(r.h>>1)))||spots[rnd(spots.length)];
+    cands.push({ri,x:c.x,y:c.y});
+  });
+  if(cands.length<2)return;
+  // distancia real entre cada par de salas candidatas
+  const D=cands.map(a=>{const d=mareaBFS(fl,a.x,a.y,null);return cands.map(b=>d[b.x+b.y*W]);});
+  const nPairs=cands.length>=CIRCULOS_POR_PISO?2:1;
+  let best=null,bestScore=-1;
+  for(let att=0;att<200;att++){
+    const idx=cands.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){const j=rnd(i+1);[idx[i],idx[j]]=[idx[j],idx[i]];}
+    const pairs=[];for(let k=0;k<nPairs;k++)pairs.push([idx[2*k],idx[2*k+1]]);
+    const ds=pairs.map(([a,b])=>D[a][b]);if(ds.some(d=>d<0))continue;
+    const score=Math.min(...ds);
+    if(score>bestScore){bestScore=score;best=pairs;}
+    if(score>=CIRCULO_MIN_DIST)break;
+  }
+  if(!best)return;
+  best.forEach(([a,b],k)=>{
+    [a,b].forEach((ci,side)=>{const c=cands[ci];fl.events.push({id:'circulo',x:c.x,y:c.y,roomIdx:c.ri,used:false,pair:k,known:false});});
+  });
+}
+EVENT_HANDLERS.circulo=function(fl,ev){
+  const mate=fl.events.find(e=>e.id==='circulo'&&e.pair===ev.pair&&e!==ev);
+  if(!mate)return false;
+  openEventDialog({title:'🔵 CÍRCULO RÚNICO',sub:ev.known?'Las runas ya te conocen.':'Las runas laten, azules, bajo tus pies.',
+    text:ev.known
+      ?'Este círculo te lleva al círculo gemelo que ya conocés. Usos ilimitados y sin costo.'
+      :'Un círculo de runas azules que late al compás de algo lejano. Pisarlo te llevará a <b>otro círculo del piso</b>, quizás a un lugar que todavía no exploraste. No cuesta nada y no hace daño. Si te arrepentís, el círculo gemelo te trae de vuelta.',
+    options:[
+      {label:'🔵 Pisar el círculo',desc:'Viajás al círculo gemelo',btn:'Pisar',fn:()=>circuloUsar(fl,ev,mate)},
+      {label:'✋ No pisarlo',desc:'Seguir de largo',btn:'No',fn:()=>{}}],
+    closeLabel:'← No pisarlo'});
+  return true;
+};
+function circuloUsar(fl,ev,mate){
+  ev.known=mate.known=true;
+  for(let y=mate.y-1;y<=mate.y+1;y++)for(let x=mate.x-1;x<=mate.x+1;x++){const c=fl.cells[y]?.[x];if(c)c.exp=true;}
+  const sc=fl.cells[ev.y][ev.x];if(sc)sc.exp=true;
+  pl.x=mate.x;pl.y=mate.y;
+  flash=260;flashCol='#4a7ae0';
+  msg('🔵 Las runas se encienden y el mundo se pliega. Aparecés en el círculo gemelo.');
+  updateFOV();
+}
+function drawCirculoRunico(sx,sy,ev,vis){
+  const t=animT,pu=0.6+0.4*Math.sin(t*2.4+ev.pair),COL=ev.known?(ev.pair?['120,255,200','60,220,170']:['120,190,255','70,140,255']):['120,190,255','70,140,255'];
+  CX.save();CX.globalAlpha=vis?1:0.6;
+  const g=CX.createRadialGradient(sx,sy,0,sx,sy,TL*0.8);g.addColorStop(0,`rgba(${COL[1]},${0.32*pu})`);g.addColorStop(1,'transparent');CX.fillStyle=g;CX.beginPath();CX.arc(sx,sy,TL*0.8,0,Math.PI*2);CX.fill();
+  CX.fillStyle='rgba(8,12,30,.5)';CX.beginPath();CX.ellipse(sx,sy,TL*0.5,TL*0.27,0,0,Math.PI*2);CX.fill();
+  CX.strokeStyle=`rgba(${COL[0]},${0.55+0.4*pu})`;CX.lineWidth=2;CX.beginPath();CX.ellipse(sx,sy,TL*0.5,TL*0.27,0,0,Math.PI*2);CX.stroke();
+  CX.lineWidth=1.3;CX.beginPath();CX.ellipse(sx,sy,TL*0.31,TL*0.16,0,0,Math.PI*2);CX.stroke();
+  for(let k=0;k<8;k++){const a=k*Math.PI/4+t*0.5,r0=TL*0.31,r1=TL*0.5;CX.beginPath();CX.moveTo(sx+Math.cos(a)*r0,sy+Math.sin(a)*r0*0.54);CX.lineTo(sx+Math.cos(a)*r1,sy+Math.sin(a)*r1*0.54);CX.stroke();}
+  for(let k=0;k<3;k++){const u=(t*0.6+k/3)%1;CX.fillStyle=`rgba(${COL[0]},${0.7*(1-u)})`;CX.beginPath();CX.arc(sx+Math.sin(k*2.1+t)*TL*0.2,sy-u*TL*0.55,1.6,0,Math.PI*2);CX.fill();}
+  CX.restore();
+}
+// ═══ ❄ VENTISCA (Zona 3, un piso entre 13/16/17) ═══ Evento de PISO ENTERO: visión máx. 3 casillas, nieve en pantalla,
+// oro y XP de cada enemigo +50% en ese piso, y aviso en la escalera del piso anterior ("Se oye el viento…").
+const VENTISCA_FOV=3,VENTISCA_XP=1.25,VENTISCA_GOLD=1.25; // recompensa por enemigo en el piso de la ventisca
+function placeVentisca(fl){fl.ventisca=true;}
+function rewardFloorMul(kind){const fl=floors[cur];return fl&&fl.ventisca?(kind==='gold'?VENTISCA_GOLD:VENTISCA_XP):1;}
+function ventiscaAviso(){ // en el piso de arriba, al acercarte a la escalera de bajada
+  const fl=floors[cur],nx=floors[cur+1];
+  if(!fl||!nx||!nx.ventisca||fl._ventAviso)return;
+  const sd=mareaFindTile(fl,T.SD);if(!sd||Math.abs(sd.x-pl.x)+Math.abs(sd.y-pl.y)>3)return;
+  fl._ventAviso=true;
+  msg('🌬 Se oye el viento… Un aullido helado sube desde la escalera. Curate y descansá antes de bajar: abajo hay una ventisca.');
+}
+const _hsV=n=>{const v=Math.sin(n*127.1)*43758.5453;return v-Math.floor(v);};
+function ventGust(t){return Math.pow(Math.max(0,Math.sin(t*0.5+Math.sin(t*0.13)*2)),3);} // 0..1: ráfaga fuerte cada ~12 s
+function drawBlizzard(list){
+  const t=animT,gust=ventGust(t);
+  CX.save();CX.beginPath();CX.rect(0,0,PX,CH);CX.clip();
+  // corrección de color frío (azulado) y velo de nieve en suspensión, más espeso con la ráfaga
+  CX.globalCompositeOperation='multiply';CX.fillStyle='rgba(170,192,228,.42)';CX.fillRect(0,0,PX,CH);CX.globalCompositeOperation='source-over';
+  CX.fillStyle=`rgba(208,226,246,${0.06+0.16*gust})`;CX.fillRect(0,0,PX,CH);
+  // rachas de viento: franjas largas y tenues
+  for(let i=0;i<8;i++){const ph=_hsV(i+3),u=((t*(0.16+ph*0.12+gust*0.15)+ph*5)%1),x=-PX*0.4+u*PX*1.7,y=ph*CH;
+    const g=CX.createLinearGradient(x,y,x+PX*0.55,y+PX*0.1);g.addColorStop(0,'rgba(235,244,255,0)');g.addColorStop(0.5,`rgba(235,244,255,${0.07+0.12*gust})`);g.addColorStop(1,'rgba(235,244,255,0)');
+    CX.fillStyle=g;CX.fillRect(x,y-9,PX*0.55,18);}
+  // copos en 3 capas con paralaje; las rachas los estiran en trazos largos. Brillan más cerca de las luces.
+  const wind=0.55+0.55*gust,LAY=[{n:95,sz:1,sp:95,fall:55,a:.38},{n:70,sz:1.7,sp:175,fall:80,a:.6},{n:30,sz:3,sp:310,fall:120,a:.78}];
+  CX.lineCap='round';
+  LAY.forEach((L,li)=>{
+    for(let i=0;i<L.n;i++){
+      const a=_hsV(i*7+li*131+1),b=_hsV(i*7+li*131+2),c=_hsV(i*7+li*131+3),sp=(L.sp*(0.7+c*0.6))*wind,vy=L.fall*(0.8+c*0.5);
+      const W=PX+160,x=(((a*W-t*sp)%W)+W)%W-80,y=(((b*CH+t*vy)%CH)+CH)%CH+Math.sin(t*1.3+i)*2;
+      const lit=list?_fxLit(x,y,list):0,al=L.a*(0.5+0.5*lit)*(0.6+0.4*Math.sin(t*2+i));
+      CX.strokeStyle=lit>0.25?`rgba(255,255,255,${Math.min(1,al+0.15)})`:`rgba(190,212,238,${al})`;CX.lineWidth=L.sz;
+      const len=(sp*0.022+vy*0.012)*(li?1:0.6);CX.beginPath();CX.moveTo(x,y);CX.lineTo(x+len,y-vy*len/Math.max(1,sp)*0.9);CX.stroke();
+    }
+  });
+  // viñeta helada: bruma blanca azulada en los bordes que crece con la ráfaga
+  const vg=CX.createRadialGradient(PX/2,CH/2,Math.min(PX,CH)*0.32,PX/2,CH/2,Math.hypot(PX,CH)*0.56);
+  vg.addColorStop(0,'rgba(200,225,250,0)');vg.addColorStop(1,`rgba(205,228,252,${0.34+0.26*gust})`);CX.fillStyle=vg;CX.fillRect(0,0,PX,CH);
+  // cristales de escarcha en las 4 esquinas (ramas fractales fijas que titilan)
+  [[0,0,1,1],[PX,0,-1,1],[0,CH,1,-1],[PX,CH,-1,-1]].forEach(([ox,oy,dx,dy],k)=>{
+    CX.strokeStyle=`rgba(235,246,255,${0.42+0.18*Math.sin(t*1.7+k)})`;CX.lineWidth=1.2;
+    for(let i=0;i<9;i++){const ang=(0.08+_hsV(k*40+i)*1.4),len=50+_hsV(k*40+i+9)*95;let px=ox,py=oy;
+      const ex=ox+dx*Math.cos(ang)*len,ey=oy+dy*Math.sin(ang)*len;CX.beginPath();CX.moveTo(px,py);CX.lineTo(ex,ey);CX.stroke();
+      for(let j=1;j<=3;j++){const u=j/4,bx=ox+(ex-ox)*u,by=oy+(ey-oy)*u,bl=len*0.16*(1-u*0.5);
+        CX.beginPath();CX.moveTo(bx,by);CX.lineTo(bx+dx*Math.cos(ang+0.8)*bl,by+dy*Math.sin(ang+0.8)*bl);CX.moveTo(bx,by);CX.lineTo(bx+dx*Math.cos(ang-0.8)*bl,by+dy*Math.sin(ang-0.8)*bl);CX.stroke();}}
+  });
+  CX.restore();
+}
+// Nieve acumulada en el piso: ventisca en las base de los muros, manchones sueltos y destellos de hielo (sin estado)
+function drawSnowDrifts(fl,camX,camY){
+  const wall=(x,y)=>{const q=fl.cells[y]?.[x];return !q||q.t===T.WALL;};
+  for(let vy=0;vy<VH;vy++)for(let vx=0;vx<VW;vx++){
+    const x=vx+camX,y=vy+camY,c=fl.cells[y]?.[x];
+    if(!c||!c.exp||c.t!==T.FLOOR)continue;
+    const sx=vx*TL,sy=vy*TL,vis=c.vis?1:0.55,hh=h3(x,y,331);
+    const edge=(x0,y0,x1,y1,gx0,gy0,gx1,gy1)=>{const g=CX.createLinearGradient(gx0,gy0,gx1,gy1);g.addColorStop(0,`rgba(240,248,255,${0.62*vis})`);g.addColorStop(0.55,`rgba(215,232,250,${0.26*vis})`);g.addColorStop(1,'rgba(215,232,250,0)');CX.fillStyle=g;CX.fillRect(x0,y0,x1-x0,y1-y0);};
+    const d=7+h3(x,y,332)*5;
+    if(wall(x,y-1))edge(sx,sy,sx+TL,sy+d,sx,sy,sx,sy+d);
+    if(wall(x,y+1))edge(sx,sy+TL-d*0.7,sx+TL,sy+TL,sx,sy+TL,sx,sy+TL-d*0.7);
+    if(wall(x-1,y))edge(sx,sy,sx+d*0.8,sy+TL,sx,sy,sx+d*0.8,sy);
+    if(wall(x+1,y))edge(sx+TL-d*0.8,sy,sx+TL,sy+TL,sx+TL,sy,sx+TL-d*0.8,sy);
+    if(hh<0.3){const px=sx+TL*(0.2+0.6*h3(x,y,333)),py=sy+TL*(0.3+0.5*h3(x,y,334)),rx=5+9*h3(x,y,335),ry=2+3.4*h3(x,y,336);
+      CX.fillStyle=`rgba(236,246,255,${0.3*vis})`;CX.beginPath();CX.ellipse(px,py,rx,ry,0,0,Math.PI*2);CX.fill();
+      CX.fillStyle=`rgba(255,255,255,${0.22*vis})`;CX.beginPath();CX.ellipse(px-rx*0.2,py-ry*0.3,rx*0.6,ry*0.5,0,0,Math.PI*2);CX.fill();}
+    if(hh>0.88&&c.vis){const tw=Math.max(0,Math.sin(animT*2.6+hh*60));if(tw>0.2){const px=sx+TL*h3(x,y,337),py=sy+TL*h3(x,y,338);CX.strokeStyle=`rgba(255,255,255,${0.9*tw})`;CX.lineWidth=1;CX.beginPath();CX.moveTo(px-2.5*tw,py);CX.lineTo(px+2.5*tw,py);CX.moveTo(px,py-2.5*tw);CX.lineTo(px,py+2.5*tw);CX.stroke();}}
+  }
+}
+// Aliento helado y nieve sobre la cabeza del héroe y de los enemigos despiertos que se ven
+function _breath(x,y,seed){
+  for(let k=0;k<3;k++){const u=((animT*0.42+seed*0.37+k/3)%1);if(u>0.85)continue;
+    const bx=x-u*13+Math.sin(animT*3+k+seed)*1.5,by=y-u*9,r=2.2+u*6,a=0.34*(1-u);
+    const g=CX.createRadialGradient(bx,by,0,bx,by,r);g.addColorStop(0,`rgba(240,248,255,${a})`);g.addColorStop(1,'rgba(240,248,255,0)');CX.fillStyle=g;CX.beginPath();CX.arc(bx,by,r,0,Math.PI*2);CX.fill();}
+}
+function drawColdFx(fl,camX,camY){
+  const pvx=~~(VW/2),pvy=~~(VH/2),pcx=pvx*TL+TL/2,pcy=pvy*TL+TL/2;
+  _breath(pcx+2,pcy-9*HERO_K,0);
+  CX.fillStyle='rgba(248,252,255,.9)'; // nieve en los hombros y el casco
+  for(let k=0;k<5;k++){const ox=(k-2)*3.4,oy=-8*HERO_K-1.5+Math.abs(k-2)*1.2;CX.beginPath();CX.ellipse(pcx+ox,pcy+oy,2.1,1.1,0,0,Math.PI*2);CX.fill();}
+  fl.enemies.forEach((e,ei)=>{
+    if(!e.alive||e.hidden||(ET[e.type].aquatic))return;
+    const vx=e.x-camX,vy=e.y-camY;if(vx<0||vx>=VW||vy<0||vy>=VH||!fl.cells[e.y]?.[e.x]?.vis)return;
+    const cx=vx*TL+TL/2,cy=vy*TL+TL/2,sc=(typeof SIZE_SCALE!=='undefined'&&SIZE_SCALE[e.type])||1;
+    if(!e.asleep&&!ET[e.type].undead&&!ET[e.type].mindless)_breath(cx+2,cy-8*sc,ei+1);
+    CX.fillStyle='rgba(248,252,255,.8)';CX.beginPath();CX.ellipse(cx-2,cy-12*sc,4.2*sc,1.5,0,0,Math.PI*2);CX.fill(); // escarcha en la cabeza
+  });
+}
+
+// ═══ 🧊 ESTANQUE HELADO (Zona 3) ═══
+// Sala con un estanque congelado dentro de un borde de piedra de 1 casilla. En el hielo te DESLIZÁS en línea recta hasta chocar (pilar, agua) o llegar al borde.
+// Un cofre de 2 tiradas "bajo el hielo": hay que alinearse con él. Casillas de hielo fino (oscuras y agrietadas) ceden: caés al agua (10% HP máx, congelado 3 turnos) y salís a la orilla.
+// Pelear encima (dar o recibir un golpe) rompe TODO el estanque: caés igual y el cofre, si seguía cerrado, se hunde. El generador verifica por búsqueda que exista un camino seguro hasta el cofre.
+const POND_ESCAPE_MIN=5,POND_ESCAPE_MARGIN=3; // fase de escape: turnos sobre el hielo tras abrir el cofre = camino seguro más corto + margen (mínimo 5)
+const POND_FALL_PCT=0.10,POND_FROZEN=3,POND_MIN_SOLVE=2,POND_MAX_SOLVE=6,POND_MIN_ROOM=6;
+// S = lados de la sala que conservan una franja de piedra (N/E/S/W). El resto del estanque llega hasta la pared.
+// Coordenadas locales: (0,0) = esquina del estanque; la franja de piedra ocupa x=-1 / x=iw / y=-1 / y=ih según S.
+// Grafo de posiciones donde se puede quedar parado. solid=true: el cofre ya está abierto (es sólido) y se parte desde su casilla.
+function pondGraph(iw,ih,chest,pil,thin,thinIsIce,S,solid){
+  const K=(x,y)=>x+','+y;
+  const rx0=S.W?-1:0,rx1=iw-1+(S.E?1:0),ry0=S.N?-1:0,ry1=ih-1+(S.S?1:0);
+  const kind=(x,y)=>{if(x<rx0||x>rx1||y<ry0||y>ry1)return 'wall';if(x<0||y<0||x>=iw||y>=ih)return 'ring';const k=K(x,y);if(pil.has(k))return 'pil';if(x===chest.x&&y===chest.y)return solid?'pil':'chest';if(thin.has(k))return thinIsIce?'ice':'thin';return 'ice';};
+  const D=[[1,0],[-1,0],[0,1],[0,-1]],edges=new Map([['S',[]]]),q=[];
+  const slide=(sx,sy,d)=>{let x=sx,y=sy,mv=false;
+    for(let g=0;g<80;g++){const nx=x+d[0],ny=y+d[1],k=kind(nx,ny);
+      if(k==='wall'||k==='pil')return mv?{r:'stop',x,y}:{r:'none'};
+      if(k==='chest')return {r:'goal'};if(k==='thin')return {r:'fail'};if(k==='ring')return {r:'ring'};
+      x=nx;y=ny;mv=true;}
+    return {r:'none'};};
+  const expand=(x,y,from)=>{const E=edges.get(from);for(const d of D){const o=slide(x,y,d);
+    if(o.r==='stop'){const k=K(o.x,o.y);if(!edges.has(k)){edges.set(k,[]);q.push([o.x,o.y]);}E.push(k);}
+    else if(o.r==='goal')E.push('GOAL');else if(o.r==='fail')E.push('FAIL');else if(o.r==='ring'&&from!=='S')E.push('S');}};
+  for(let x=rx0;x<=rx1;x++)for(let y=ry0;y<=ry1;y++){if(x>=0&&x<iw&&y>=0&&y<ih)continue;expand(x,y,'S');}
+  const start=solid?K(chest.x,chest.y):'S';
+  if(solid){edges.set(start,[]);expand(chest.x,chest.y,start);}
+  for(let i=0;i<q.length;i++)expand(q[i][0],q[i][1],K(q[i][0],q[i][1]));
+  return {edges,start};
+}
+function pondReach(g){const seen=new Set([g.start]),st=[g.start];while(st.length){const k=st.pop();for(const e of g.edges.get(k)||[])if(!seen.has(e)&&g.edges.has(e)){seen.add(e);st.push(e);}}return seen;}
+function pondCanReturn(g){const ok=new Set(['S']);let ch=true;while(ch){ch=false;for(const [k,es] of g.edges){if(!ok.has(k)&&es.some(e=>ok.has(e))){ok.add(k);ch=true;}}}return ok;}
+function pondShortest(g){const dist=new Map([[g.start,0]]),q=[g.start];for(let i=0;i<q.length;i++){const k=q[i],d=dist.get(k);for(const e of g.edges.get(k)||[]){if(e==='GOAL')return d+1;if(!dist.has(e)&&g.edges.has(e)){dist.set(e,d+1);q.push(e);}}}return -1;}
+function pondEvaluate(iw,ih,chest,pil,thin,S){
+  const g1=pondGraph(iw,ih,chest,pil,thin,false,S,false),Ls=pondShortest(g1);if(Ls<0)return null;
+  const Lf=pondShortest(pondGraph(iw,ih,chest,pil,thin,true,S,false));
+  const back1=pondCanReturn(g1),r1=pondReach(g1);let traps=0;r1.forEach(k=>{if(k!=='S'&&!back1.has(k))traps++;});
+  const g2=pondGraph(iw,ih,chest,pil,thin,false,S,true),back2=pondCanReturn(g2),r2=pondReach(g2);let trapsAfter=0;r2.forEach(k=>{if(k!==g2.start&&!back2.has(k))trapsAfter++;});
+  // turnos mínimos para salir desde el cofre (cada deslizamiento = 1 turno)
+  let exitLen=-1;{const dist=new Map([[g2.start,0]]),q=[g2.start];for(let i=0;i<q.length&&exitLen<0;i++){const k=q[i],d=dist.get(k);for(const e of g2.edges.get(k)||[]){if(e==='S'){exitLen=d+1;break;}if(!dist.has(e)&&g2.edges.has(e)){dist.set(e,d+1);q.push(e);}}}}
+  return {Ls,Lf,traps,trapsAfter,exit:back2.has(g2.start),exitLen};
+}
+function pondLayout(iw,ih,S){
+  const area=iw*ih,np=Math.max(3,Math.min(8,Math.round(area*0.22))),nt=Math.max(3,Math.min(6,Math.round(area*0.15)));
+  const all=[];for(let y=0;y<ih;y++)for(let x=0;x<iw;x++)all.push({x,y});
+  const inner=all.filter(p=>p.x>=1&&p.x<=iw-2&&p.y>=1&&p.y<=ih-2);
+  if(!inner.length)return null;
+  // Nunca se acepta un diseño sin salida segura desde el cofre (soft-lock). Preferidos: sin posiciones trampa antes ni después de abrirlo.
+  const best=[null,null,null];
+  for(let a=0;a<500;a++){
+    const chest=inner[rnd(inner.length)];
+    const rest=all.filter(p=>!(p.x===chest.x&&p.y===chest.y));
+    for(let i=rest.length-1;i>0;i--){const j=rnd(i+1);[rest[i],rest[j]]=[rest[j],rest[i]];}
+    const pil=new Set(rest.slice(0,np).map(p=>p.x+','+p.y)),thin=new Set(rest.slice(np,np+nt).map(p=>p.x+','+p.y));
+    const E=pondEvaluate(iw,ih,chest,pil,thin,S);if(!E||E.Ls<POND_MIN_SOLVE||E.Ls>POND_MAX_SOLVE||!E.exit)continue;
+    const tier=(E.traps===0&&E.trapsAfter===0)?0:(E.traps===0?1:2),score=(E.Ls>E.Lf?6:0)+E.Ls*3,c={chest,pil,thin,Ls:E.Ls,Lf:E.Lf,exitLen:E.exitLen,traps:E.traps,trapsAfter:E.trapsAfter,tier,score};
+    if(!best[tier]||score>best[tier].score)best[tier]=c;
+    if(tier===0&&score>=18)break; // 4 deslizamientos (o 3 con hielo fino que obliga a rodear)
+  }
+  return best[0]||best[1]||best[2];
+}
+// Lados de la sala que deben quedar de piedra: contienen todas las puertas y forman un arco continuo (así siempre se cruza la sala por la franja).
+function pondStoneSides(fl,r){
+  const names=['N','E','S','W'],need=new Set();
+  ambushDoorways(fl,r).forEach(d=>{if(d.y<r.y)need.add('N');else if(d.y>=r.y+r.h)need.add('S');else if(d.x<r.x)need.add('W');else need.add('E');});
+  const opts=[];
+  for(let m=1;m<15;m++){const sel=names.filter((n,i)=>m&(1<<i));if(sel.length>3||[...need].some(n=>!sel.includes(n)))continue;
+    if(sel.length===2&&Math.abs(names.indexOf(sel[0])-names.indexOf(sel[1]))===2)continue; // lados opuestos solos: no se conectan
+    opts.push(sel);}
+  if(!opts.length)return null;
+  const mn=Math.min(...opts.map(o=>o.length)),pick=opts.filter(o=>o.length===mn);
+  const sel=pick[rnd(pick.length)];return {N:sel.includes('N'),E:sel.includes('E'),S:sel.includes('S'),W:sel.includes('W')};
+}
+function placeEstanque(fl,fi){
+  const SP=new Set([T.SD,T.SU,T.GRAIL,T.MERCH,T.ORB,T.EXIT,T.FOUNTAIN,T.WISP,T.SARCO,T.FORGE,T.TOME,T.CHEST,T.GOLDDOOR,T.SECRET]);
+  const used=new Set((fl.events||[]).map(e=>e.roomIdx)),candA=[],candB=[];
+  fl.rooms.forEach((r,ri)=>{
+    if(ri===0||r.isSecretRoom||used.has(ri)||r.w<POND_MIN_ROOM||r.h<POND_MIN_ROOM)return;
+    for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){
+      const c=fl.cells[y]?.[x];
+      if(!c||c.t!==T.FLOOR||SP.has(c.t)||c.prop||c.plank||c.door||c.hole||c.tunnel||c.abyss||c.wormRoom||c.web||c.evChest||c.inDarkRoom||c.keepClear||c.bars)return;
+    }
+    if(fl.items.some(i=>i.type==='sealpiece'&&i.x>=r.x&&i.x<r.x+r.w&&i.y>=r.y&&i.y<r.y+r.h))return;
+    const S=pondStoneSides(fl,r);
+    if(S)candA.push({r,ri,S});else candB.push({r,ri,S:{N:true,E:true,S:true,W:true}}); // puertas en los 4 lados: sólo queda el borde completo
+  });
+  const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];}};
+  shuf(candA);shuf(candB);
+  for(const C of [...candA,...candB]){
+    const r=C.r,S=C.S,x0=r.x+(S.W?1:0),y0=r.y+(S.N?1:0),iw=r.w-(S.W?1:0)-(S.E?1:0),ih=r.h-(S.N?1:0)-(S.S?1:0);
+    if(iw<3||ih<3)continue;
+    const L=pondLayout(iw,ih,S);if(!L)continue;
+    const inP=o=>o.x>=x0&&o.x<x0+iw&&o.y>=y0&&o.y<y0+ih;
+    // lo que haya dentro del estanque (enemigos, objetos, trampas) se corre a la franja de piedra de la misma sala
+    const stone=[];for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){if(inP({x,y}))continue;
+      if(!fl.items.some(i=>i.x===x&&i.y===y)&&!fl.enemies.some(e=>e.alive&&e.x===x&&e.y===y)&&!(fl.traps||[]).some(t=>t.x===x&&t.y===y))stone.push({x,y});}
+    const movers=[...fl.enemies.filter(e=>e.alive&&inP(e)),...fl.items.filter(inP),...(fl.traps||[]).filter(inP)];
+    if(movers.length>stone.length)continue;
+    shuf(stone);movers.forEach((o,i)=>{o.x=stone[i].x;o.y=stone[i].y;});
+    for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){
+      const c=fl.cells[y][x],lx=x-x0,ly=y-y0,k=lx+','+ly;c.keepClear=1;c.pondRoom=true;
+      if(lx<0||ly<0||lx>=iw||ly>=ih){c.shore=true;continue;}
+      c.pond=true;
+      if(L.thin.has(k))c.thin=true;
+      if(L.pil.has(k))c.prop='estalagmita_hielo';
+      if(lx===L.chest.x&&ly===L.chest.y){c.t=T.CHEST;c.evChest={ev:'estanque',kind:'good',rolls:2};}
+    }
+    fl.events.push({id:'estanque',x:x0+L.chest.x,y:y0+L.chest.y,roomIdx:C.ri,used:false,broken:false,sunk:false,hinted:false,solveLen:L.Ls,freeLen:L.Lf,exitLen:L.exitLen,escapeTotal:Math.max(POND_ESCAPE_MIN,L.exitLen+POND_ESCAPE_MARGIN),escape:0,tier:L.tier,sides:S,fullRing:!!(S.N&&S.E&&S.S&&S.W),room:{x:r.x,y:r.y,w:r.w,h:r.h}});
+    return true;
+  }
+  return false;
+}
+function pondEv(fl){return (fl.events||[]).find(e=>e.id==='estanque');}
+function pondShore(fl){ // casilla firme más cercana al jugador (BFS por encima del hielo y del agua)
+  const seen=new Set([pl.x+','+pl.y]),q=[[pl.x,pl.y]];
+  for(let i=0;i<q.length&&i<900;i++){
+    const [x,y]=q[i],c=fl.cells[y]?.[x];
+    if(c&&!c.pond&&!c.water&&c.t===T.FLOOR&&!c.prop&&!c.door&&!fl.enemies.some(e=>e.alive&&e.x===x&&e.y===y))return {x,y};
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=nx+','+ny,n=fl.cells[ny]?.[nx];if(!n||n.t===T.WALL||seen.has(k))continue;seen.add(k);q.push([nx,ny]);}
+  }
+  return {x:pl.x,y:pl.y};
+}
+function pondFall(fl,cause,tc,extraFrozen){
+  const ev=pondEv(fl),ox=pl.x,oy=pl.y;
+  if(cause==='thin'&&tc){tc.thin=false;tc.pond=false;tc.water=true;tc.broken=true;}
+  else if(ev){ // el combate rompe todo el estanque
+    ev.broken=true;const r=ev.room;
+    for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){
+      const c=fl.cells[y][x];if(!c.pond)continue;
+      c.pond=false;c.thin=false;
+      if(c.t===T.CHEST){c.t=T.FLOOR;c.evChest=null;c.water=true;ev.sunk=true;}
+      else if(c.t===T.FLOOR)c.water=true;
+      if(c.prop==='estalagmita_hielo')c.prop=null; // los pilares se hunden con el hielo
+    }
+  }
+  const dmg=pl.godMode?0:Math.max(1,Math.ceil(pl.maxHp*POND_FALL_PCT));
+  pl.hp=Math.max(1,pl.hp-dmg);pl.frozen=Math.max(pl.frozen||0,POND_FROZEN+(extraFrozen||0));
+  const sh=pondShore(fl);pl.x=sh.x;pl.y=sh.y;
+  pushBurst(ox,oy,'#bfe8ff',22);pushRing(ox,oy,'#9ad8f0',70);pushDebris(ox,oy,'piedra',10,-3);pushFloat(`-${dmg}`,'#60c0e0',pl.x,pl.y);
+  flash=450;flashCol='#4aa8d8';
+  if(cause==='thin')msg(`🧊 ¡El hielo fino cede! Caés al agua helada: −${dmg} HP y quedás congelado ${POND_FROZEN} turnos. Salís arrastrándote a la orilla.`);
+  else if(cause==='collapse')msg(`🧊 ¡El estanque entero cede bajo tus pies! Caés al agua helada: −${dmg} HP, congelado ${POND_FROZEN} turnos. Salís a la orilla… con el botín.`);
+  else msg(`🧊 ¡Atacar desde el hielo lo quiebra! Todo el estanque se hunde y caés al agua helada: −${dmg} HP, congelado ${POND_FROZEN} turnos.${ev&&ev.sunk?' El cofre queda perdido bajo el agua.':''}`);
+  updateFOV();
+}
+function pondSlide(dx,dy){
+  const fl=floors[cur],ev=pondEv(fl);let slid=0;
+  for(let g=0;g<60;g++){
+    const c=fl.cells[pl.y]?.[pl.x];if(!c)return;
+    if(c.thin){pondFall(fl,'thin',c,1);return;}
+    if(!c.pond||c.t===T.CHEST||c.t===T.CHEST_OPEN)break; // llegó al borde de piedra o al cofre
+    const nx=pl.x+dx,ny=pl.y+dy,n=fl.cells[ny]?.[nx];
+    if(!n||n.t===T.CHEST_OPEN||tileBlocked(n,fl)||fl.enemies.some(e=>e.alive&&e.x===nx&&e.y===ny))break;
+    pl._fromX=pl.x;pl._fromY=pl.y;pl.x=nx;pl.y=ny;slid++;
+    pushSparkle(pl._fromX,pl._fromY,'#e4f6ff');
+  }
+  if(slid&&ev&&!ev.slideTold){ev.slideTold=true;msg('🧊 Te deslizás sobre el hielo hasta chocar con algo… No podés frenar a mitad de camino.');}
+}
+function pondOnIce(){const c=floors[cur]?.cells[pl.y]?.[pl.x];return !!(c&&c.pond);}
+let _pondSnap=null,_pondSnapFl=-1;
+function pondCheck(){ // al final de cada turno: daño DADO sobre el hielo = se rompe; golpes recibidos sólo lo hacen crujir; fase de escape tras abrir el cofre
+  const fl=floors[cur],ev=fl&&pondEv(fl);
+  const snapNow=()=>{_pondSnap=fl.enemies.map(e=>e.alive?e.hp:-1);_pondSnapFl=cur;};
+  if(!ev||ev.broken||gs!==GS.PLAYING){_pondHit=false;if(ev)snapNow();return;}
+  let dealt=false;
+  if(_pondSnap&&_pondSnapFl===cur)fl.enemies.forEach((e,i)=>{if(i<_pondSnap.length&&_pondSnap[i]>=0&&(!e.alive||e.hp<_pondSnap[i]))dealt=true;});
+  const hurt=_pondHit;_pondHit=false;
+  const on=pondOnIce();
+  if(dealt&&on){pondFall(fl,'combat',null,0);snapNow();return;}
+  if(hurt&&on&&!ev.crackTold){ev.crackTold=true;msg('🧊 El golpe hace crujir el hielo bajo tus pies… aguanta, pero si atacás desde acá se rompe todo.');flash=200;flashCol='#a0d8f0';}
+  if(ev.escape>0){
+    if(!on){ev.escape=0;msg('🧊 Pisás piedra firme: el hielo se aquieta a tus espaldas.');}
+    else{ev.escape--;
+      if(ev.escape<=0){ev.escape=0;pondFall(fl,'collapse',null,0);snapNow();return;}
+      msg(`🧊 ¡El hielo cruje y se resquebraja! ${ev.escape===1?'Te queda 1 turno':'Te quedan '+ev.escape+' turnos'} para llegar a la piedra.`);
+      if(ev.escape<=2){flash=260;flashCol='#a0d8f0';}}
+  }
+  snapNow();
+}
+function pondHint(){
+  const fl=floors[cur],ev=pondEv(fl);if(!ev||ev.hinted)return;
+  const r=ev.room;if(pl.x<r.x||pl.x>=r.x+r.w||pl.y<r.y||pl.y>=r.y+r.h)return;
+  ev.hinted=true;msg('🧊 Un estanque helado ocupa la sala: hay un cofre bajo el hielo. Sobre el hielo te deslizás en línea recta hasta chocar. Evitá las grietas oscuras (hielo fino), no ataques desde encima (se rompe) y, cuando abras el cofre, salí rápido: el hielo se agrieta.');
+}
+function drawPond(fl,camX,camY){
+  const ev=pondEv(fl);if(!ev)return;
+  const isP=(x,y)=>!!fl.cells[y]?.[x]?.pond,isW=(x,y)=>!!fl.cells[y]?.[x]?.water;
+  for(let vy=0;vy<VH;vy++)for(let vx=0;vx<VW;vx++){
+    const x=vx+camX,y=vy+camY,c=fl.cells[y]?.[x];
+    if(!c||!c.exp||!c.pondRoom)continue;
+    const sx=vx*TL,sy=vy*TL,a=c.vis?1:0.6,h=n=>h3(x,y,400+n);
+    if(c.pond){
+      const thin=!!c.thin;
+      // hielo semitransparente: deja ver el suelo (y el cofre) por debajo
+      const g=CX.createLinearGradient(sx,sy,sx+TL,sy+TL);
+      if(thin){g.addColorStop(0,`rgba(88,120,168,${0.62*a})`);g.addColorStop(1,`rgba(40,66,112,${0.72*a})`);}
+      else{g.addColorStop(0,`rgba(214,240,255,${0.50*a})`);g.addColorStop(0.6,`rgba(150,206,238,${0.44*a})`);g.addColorStop(1,`rgba(104,168,214,${0.46*a})`);}
+      CX.fillStyle=g;CX.fillRect(sx,sy,TL,TL);
+      // reflejo: franja diagonal que recorre el estanque
+      const sh=((animT*0.18+(x+y)*0.11)%1);
+      if(sh<0.22&&!thin){CX.fillStyle=`rgba(255,255,255,${0.30*a*Math.sin(sh/0.22*Math.PI)})`;CX.beginPath();CX.moveTo(sx+TL*0.2,sy);CX.lineTo(sx+TL*0.55,sy);CX.lineTo(sx+TL*0.25,sy+TL);CX.lineTo(sx-TL*0.1,sy+TL);CX.closePath();CX.fill();}
+      // vetas del hielo
+      CX.strokeStyle=`rgba(255,255,255,${(thin?0.18:0.34)*a})`;CX.lineWidth=1;
+      for(let k=0;k<2;k++){const x0=sx+TL*h(k),y0=sy+TL*h(k+3);CX.beginPath();CX.moveTo(x0,y0);CX.lineTo(x0+(h(k+6)-0.5)*TL*0.9,y0+(h(k+9)-0.5)*TL*0.9);CX.stroke();}
+      if(thin){ // hielo fino: oscuro, con grietas negras que se ven a simple vista y un leve latido
+        const pu=0.75+0.25*Math.sin(animT*2.4+x+y);
+        CX.strokeStyle=`rgba(10,18,40,${0.9*a})`;CX.lineWidth=1.6;CX.lineJoin='round';
+        for(let k=0;k<3;k++){let px=sx+TL*(0.5+(h(k)-0.5)*0.3),py=sy+TL*(0.5+(h(k+4)-0.5)*0.3);CX.beginPath();CX.moveTo(px,py);
+          for(let j=0;j<4;j++){px+=(h(k*7+j)-0.5)*TL*0.55;py+=(h(k*7+j+11)-0.5)*TL*0.55;px=Math.max(sx+2,Math.min(sx+TL-2,px));py=Math.max(sy+2,Math.min(sy+TL-2,py));CX.lineTo(px,py);}CX.stroke();}
+        CX.strokeStyle=`rgba(210,235,255,${0.45*a*pu})`;CX.lineWidth=0.7;
+        for(let k=0;k<2;k++){let px=sx+TL*(0.5+(h(k+20)-0.5)*0.4),py=sy+TL*(0.5+(h(k+24)-0.5)*0.4);CX.beginPath();CX.moveTo(px,py);px+=(h(k+30)-0.5)*TL;py+=(h(k+34)-0.5)*TL;CX.lineTo(px,py);CX.stroke();}
+        CX.strokeStyle=`rgba(120,170,230,${0.5*a*pu})`;CX.lineWidth=1;CX.strokeRect(sx+1.5,sy+1.5,TL-3,TL-3);
+      }
+      if(c.t===T.CHEST){ // el cofre bajo el hielo: destello dorado que late para que se note
+        const pu=0.5+0.5*Math.sin(animT*2.6+x);const cxm=sx+TL/2,cym=sy+TL/2;
+        const gg=CX.createRadialGradient(cxm,cym,0,cxm,cym,TL*0.62);gg.addColorStop(0,`rgba(255,224,120,${(0.22+0.3*pu)*a})`);gg.addColorStop(1,'rgba(255,224,120,0)');CX.fillStyle=gg;CX.fillRect(sx,sy,TL,TL);
+        if(pu>0.6){CX.strokeStyle=`rgba(255,250,215,${0.85*a*(pu-0.6)/0.4})`;CX.lineWidth=1;CX.beginPath();CX.moveTo(cxm-5,cym-4);CX.lineTo(cxm+5,cym-4);CX.moveTo(cxm,cym-9);CX.lineTo(cxm,cym+1);CX.stroke();}
+      }
+      if(ev.escape>0&&ev.escapeTotal){ // fase de escape: grietas que se multiplican con cada turno
+        const pr=1-ev.escape/ev.escapeTotal,pu=0.7+0.3*Math.sin(animT*7+x*2+y);
+        CX.strokeStyle=`rgba(20,36,70,${(0.35+0.55*pr)*a*pu})`;CX.lineWidth=1.2+pr;CX.lineJoin='round';
+        const nC=1+Math.round(pr*3);
+        for(let k=0;k<nC;k++){let px=sx+TL*(0.2+0.6*h(k+70)),py=sy+TL*(0.2+0.6*h(k+74));CX.beginPath();CX.moveTo(px,py);
+          for(let j=0;j<3;j++){px=Math.max(sx+1,Math.min(sx+TL-1,px+(h(k*5+j+80)-0.5)*TL*0.7));py=Math.max(sy+1,Math.min(sy+TL-1,py+(h(k*5+j+90)-0.5)*TL*0.7));CX.lineTo(px,py);}CX.stroke();}
+        if(ev.escape<=2){CX.fillStyle=`rgba(255,255,255,${0.12*a*(0.5+0.5*Math.sin(animT*14))})`;CX.fillRect(sx,sy,TL,TL);}
+      }
+      // borde del hielo con la piedra: escarcha blanca
+      CX.fillStyle=`rgba(240,250,255,${0.6*a})`;
+      if(!isP(x,y-1)&&!isW(x,y-1))CX.fillRect(sx,sy,TL,2);
+      if(!isP(x,y+1)&&!isW(x,y+1))CX.fillRect(sx,sy+TL-2,TL,2);
+      if(!isP(x-1,y)&&!isW(x-1,y))CX.fillRect(sx,sy,2,TL);
+      if(!isP(x+1,y)&&!isW(x+1,y))CX.fillRect(sx+TL-2,sy,2,TL);
+    }else if(c.water){
+      CX.fillStyle=`rgba(10,46,78,${0.78*a})`;CX.fillRect(sx,sy,TL,TL);
+      CX.fillStyle=`rgba(60,140,190,${0.20*a*(0.6+0.4*Math.sin(animT*1.6+x*0.9+y*0.7))})`;CX.fillRect(sx,sy,TL,TL);
+      CX.strokeStyle=`rgba(190,230,248,${0.38*a})`;CX.lineWidth=1;
+      for(let k=0;k<2;k++){const yy=sy+TL*(0.28+0.42*k)+h(k)*4,ph=animT*1.8+x*1.3+y*0.8+k*2;CX.beginPath();for(let i=0;i<=6;i++){const px=sx+3+i*(TL-6)/6,py=yy+Math.sin(ph+i*1.1)*1.6;i?CX.lineTo(px,py):CX.moveTo(px,py);}CX.stroke();}
+      // témpanos flotando a la deriva
+      for(let k=0;k<2;k++){const fx=sx+TL*(0.2+0.6*((h(k+50)+animT*0.03*(k?1:-1))%1+1)%1),fy=sy+TL*(0.25+0.5*h(k+60))+Math.sin(animT*1.4+k+x)*1.5;
+        CX.fillStyle=`rgba(232,246,255,${0.85*a})`;CX.strokeStyle=`rgba(20,50,80,${0.7*a})`;CX.lineWidth=0.8;CX.beginPath();CX.moveTo(fx-4,fy);CX.lineTo(fx-1,fy-3);CX.lineTo(fx+4,fy-1);CX.lineTo(fx+3,fy+2);CX.lineTo(fx-2,fy+3);CX.closePath();CX.fill();CX.stroke();}
+      CX.fillStyle=`rgba(235,248,252,${0.4*a})`;
+      if(!isW(x,y-1)&&!isP(x,y-1))CX.fillRect(sx,sy,TL,2);
+      if(!isW(x,y+1)&&!isP(x,y+1))CX.fillRect(sx,sy+TL-2,TL,2);
+    }else if(c.shore){ // orilla de piedra: escarcha en el lado que toca el hielo / el agua
+      CX.fillStyle=`rgba(236,248,255,${0.30*a})`;
+      const edge=(nx,ny)=>isP(nx,ny)||isW(nx,ny);
+      if(edge(x,y-1))CX.fillRect(sx,sy,TL,5);
+      if(edge(x,y+1))CX.fillRect(sx,sy+TL-5,TL,5);
+      if(edge(x-1,y))CX.fillRect(sx,sy,5,TL);
+      if(edge(x+1,y))CX.fillRect(sx+TL-5,sy,5,TL);
+    }
+  }
+  if(ev.sunk){ // el cofre hundido: un destello dorado bajo el agua
+    const vx=ev.x-camX,vy=ev.y-camY,c=fl.cells[ev.y]?.[ev.x];
+    if(vx>=0&&vx<VW&&vy>=0&&vy<VH&&c&&c.exp){const sx=vx*TL+TL/2,sy=vy*TL+TL/2,pu=0.5+0.5*Math.sin(animT*2.2);
+      CX.fillStyle=`rgba(200,160,60,${0.55*(c.vis?1:0.6)})`;CX.fillRect(sx-7,sy-3,14,8);CX.fillStyle=`rgba(255,230,140,${0.3+0.5*pu})`;CX.fillRect(sx-1,sy-1,2,2);}
+  }
+}
+
+// ═══ 💀 CADÁVER DE AVENTURERO (genérico, desde el piso 4) ═══
+// Un aventurero devorado deja una nota: buscaba una reliquia para el Rey en un piso 2 a 4 pisos más ARRIBA (sala lejos de las escaleras,
+// guarida de 2-3 dormidos). Al volver con ella al cadáver: +40% de la XP del siguiente nivel (en nivel 35, oro). Una sola vez.
+// Si ya levantaste la reliquia antes de leer la nota, se cumple al instante al leerla. 25%: lo que lo devoró sigue cerca al leer.
+const CADAVER_DOWN=[2,4], // la reliquia está 2 a 4 pisos MÁS ABAJO (puede cruzar de zona; la reliquia y el NPC leal salen de la zona del piso de la reliquia)
+  CADAVER_XP_PCT=0.40,CADAVER_DEVORER=0.25,CADAVER_MIN_DIST=20,CADAVER_DEN=[2,3];
+const CADAVER_GOLD_BASE=200,CADAVER_GOLD_PER_FLOOR=25; // premio en oro cuando ya no hay nivel que subir
+const CADAVER_RELICS=['Mapa del Cartógrafo Real','Medallón del Embajador','Carta sellada del Mariscal','Planos de la Fragua','Códice del Archimago'];
+const CADAVER_WORD=['','un','dos','tres','cuatro'];
+function cadaverMission(){for(let i=0;i<floors.length;i++){const e=(floors[i].events||[]).find(e=>e.id==='cadaver'&&e.mission);if(e)return {ev:e,m:e.mission,fi:i};}return null;}
+function cadaverFloorOK(fi){const mz=new Set(MAZE_FLOORS);for(let k=CADAVER_DOWN[0];k<=CADAVER_DOWN[1];k++){const rf=fi+k;if(rf<NF&&!mz.has(rf)&&MINI_BOSS_FLOORS[rf]===undefined)return true;}return false;}
+function placeCadaver(fl,fi){
+  const SP=new Set([T.SD,T.SU,T.GRAIL,T.MERCH,T.ORB,T.EXIT,T.FOUNTAIN,T.WISP,T.SARCO,T.FORGE,T.TOME,T.CHEST,T.GOLDDOOR,T.SECRET]);
+  const mazes=new Set(mazeFloors||[]),isMini=f=>MINI_BOSS_FLOORS[f]!==undefined;
+  const ks=[];for(let k=CADAVER_DOWN[0];k<=CADAVER_DOWN[1];k++)ks.push(k);
+  for(let i=ks.length-1;i>0;i--){const j=rnd(i+1);[ks[i],ks[j]]=[ks[j],ks[i]];}
+  const spot=pickEventSpot(fl);if(!spot)return false;
+  for(const k of ks){
+    const rf=fi+k;if(rf>=NF||!floors[rf]||mazes.has(rf)||isMini(rf)||floors[rf].surface)continue;
+    const rfl=floors[rf],W=rfl.cells[0].length,r0=rfl.rooms[0];
+    const sd=mareaFindTile(rfl,T.SD),su=mareaFindTile(rfl,T.SU);if(!sd||!su)continue;
+    const reach=mareaBFS(rfl,r0.x+(r0.w>>1),r0.y+(r0.h>>1),null),dSD=mareaBFS(rfl,sd.x,sd.y,null),dSU=mareaBFS(rfl,su.x,su.y,null);
+    const used=new Set((rfl.events||[]).map(e=>e.roomIdx));
+    const free=(x,y)=>{const c=rfl.cells[y]?.[x];return c&&c.t===T.FLOOR&&!c.prop&&!c.plank&&!c.keepClear&&!c.inDarkRoom&&!rfl.items.some(i=>i.x===x&&i.y===y)&&!rfl.enemies.some(e=>e.alive&&e.x===x&&e.y===y)&&!(rfl.traps||[]).some(t=>t.x===x&&t.y===y);};
+    for(const minD of [CADAVER_MIN_DIST,12,6]){
+      const cands=[];
+      rfl.rooms.forEach((r,ri)=>{
+        if(ri===0||r.isSecretRoom||used.has(ri)||r.w<4||r.h<4)return;
+        const cx=r.x+(r.w>>1),cy=r.y+(r.h>>1),kk=cx+cy*W;
+        if(reach[kk]<0||dSD[kk]<minD||dSU[kk]<minD)return;
+        for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){const c=rfl.cells[y][x];if(SP.has(c.t)||c.inDarkRoom||c.keepClear)return;}
+        if(rfl.items.some(i=>i.type==='sealpiece'&&i.x>=r.x&&i.x<r.x+r.w&&i.y>=r.y&&i.y<r.y+r.h))return;
+        const spots=[];for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)if(free(x,y))spots.push({x,y});
+        if(spots.length<CADAVER_DEN[1]+3)return;
+        cands.push({r,ri,spots,cx,cy,d:Math.min(dSD[kk],dSU[kk])});
+      });
+      if(!cands.length)continue;
+      const C=cands[rnd(cands.length)],r=C.r,zi=sealZoneIdx(rf);
+      const rel=C.spots.find(p=>p.x===C.cx&&p.y===C.cy)||C.spots[rnd(C.spots.length)];
+      const rest=C.spots.filter(p=>!(p.x===rel.x&&p.y===rel.y)&&Math.abs(p.x-rel.x)+Math.abs(p.y-rel.y)>=2&&Math.abs(p.x-rel.x)+Math.abs(p.y-rel.y)<=4);
+      for(let i=rest.length-1;i>0;i--){const j=rnd(i+1);[rest[i],rest[j]]=[rest[j],rest[i]];}
+      const nDen=CADAVER_DEN[0]+rnd(CADAVER_DEN[1]-CADAVER_DEN[0]+1);
+      if(rest.length<nDen)continue;
+      const name=CADAVER_RELICS[zi];
+      rfl.items.push({x:rel.x,y:rel.y,type:'relicq',name,cf:fi,zone:zi});
+      rfl.cells[rel.y][rel.x].keepClear=1;
+      const pool=(FPOOL[Math.min(rf,FPOOL.length-1)]||FPOOL[FPOOL.length-1]).filter(t=>ET[t]&&t!=='dragon_dorado'&&!ET[t].aquatic);
+      const den=[];
+      for(let i=0;i<nDen;i++){const g=rest[i],et=pool[rnd(pool.length)],E=ET[et];rfl.cells[g.y][g.x].keepClear=1;
+        rfl.enemies.push({x:g.x,y:g.y,type:et,hp:E.hp,maxHp:E.hp,alive:true,asleep:true,hidden:false,frozen:0,paralyzed:0,relicGuard:true});den.push(et);}
+      fl.events.push({id:'cadaver',x:spot.x,y:spot.y,roomIdx:spot.roomIdx,used:false,
+        mission:{state:'idle',kind:(()=>{let r=rnd(100),a=0;for(const [k,p] of CADAVER_KINDS){a+=p;if(r<a)return k;}return 'leal';})(),healed:false,got:false,rf,k,zone:zi,relic:name,relicTaken:false,devoured:false,room:{x:r.x,y:r.y,w:r.w,h:r.h,cx:C.cx,cy:C.cy,ri:C.ri},rx:rel.x,ry:rel.y,distStairs:C.d,den}});
+      return true;
+    }
+  }
+  return false;
+}
+// ── Superviviente (rediseño dic 2026): un NPC vivo da la misión; 3 variantes morales ──
+const CADAVER_KINDS=[['leal',60],['codicioso',20],['sacerdote',20]]; // % de aparición
+const CADAVER_GOLD_BASE2=150,CADAVER_GOLD_PER_FLOOR2=10,CADAVER_GREED_MUL=2.2,CADAVER_HEAL_MUL=1.3,CADAVER_PRIEST_XP=0.25,CADAVER_PRIEST_HP=12,CADAVER_PEDESTAL=0.40;
+const SURV_NPC=[
+ {name:'Orlan, cartógrafo real',
+  ask:(w,r)=>`«Disculpá el desorden: iba a pasar en limpio mis medidas. Perdí el <b>${r}</b> ${w} pisos más abajo, en una sala que yo mismo anoté con tinta roja y un signo de exclamación. Lamento decir que tenía razón. Mis piernas no responden, pero mi memoria sí: está lejos de toda escalera. ¿Lo traerías?»`,
+  accept:'«¡Excelente! Te marqué la sala en tu mapa, con mejor trazo que el mío. Ten cuidado con la tercera esquina.»',
+  potion:'«¡Oh! Un tónico, qué detalle. Ya me siento… un poco más medible. Gracias, de verdad.»',
+  lore:'Dibujaba el primer plano completo de Grimhollow para el Rey. Su escolta cayó mapeando un sector que ya había marcado como peligroso. «Nadie lee las notas al margen», murmura.',
+  deliver:'«¡Mis líneas… intactas! El Rey tendrá su plano, y vos tendrás mi gratitud y esto.»',done:'Ordena sus papeles con cuidado, agradecido.'},
+ {name:'Dama Ysolde, embajadora',
+  ask:(w,r)=>`«Perdonad que no me levante; las costumbres de corte no sobreviven a una pierna rota. Mi sello de plenos poderes, el <b>${r}</b>, descansa ${w} pisos más abajo, en una cámara apartada. Sin él mi palabra no vale nada, y yo todavía tengo mucha que dar. ¿Me haríais ese favor?»`,
+  accept:'«Sois un caballero. O una dama; los modales nunca distinguen. Vuestro mapa ya tiene la sala. Id con cuidado.»',
+  potion:'«Un detalle de gran cortesía. Lo recordaré en mi informe a la Corona.»',
+  lore:'Iba a negociar con lo que habita abajo, o eso decía. El Medallón es su credencial: sin él, ni la Corona ni los de abajo le reconocen autoridad. «La diplomacia, querido, no se pelea: se gana.»',
+  deliver:'«Ahora puedo hablar con la Corona de igual a igual. Aceptad esto, y mi recomendación.»',done:'Inclina la cabeza con elegancia, agradecida.'},
+ {name:'Brann, soldado del Mariscal',
+  ask:(w,r)=>`«Orden del Mariscal. La <b>${r}</b> está ${w} pisos más abajo. Sala remota, bestias dormidas. Yo no llego. Tú sí. Sin la Carta, mi sargento murió por nada.»`,
+  accept:'«Bien. Sala marcada. No despiertes lo que no tengas que despertar.»',
+  potion:'«Gracias, soldado. Deuda anotada. Ahora ve.»',
+  lore:'Era el mensajero del Mariscal. La Carta lleva órdenes selladas que solo él puede abrir. El sargento murió cubriéndole la retirada. Habla poco; cuando lo hace, siempre mira el pasillo.',
+  deliver:'«Orden cumplida. Descansa, sargento. Tomá esto: te lo ganaste.»',done:'Saluda con la mano al pecho, sin decir nada.'},
+ {name:'Hild, aprendiz de la Fragua',
+  ask:(w,r)=>`«¡Por favor, por favor! Los <b>${r}</b> tienen el secreto del temple, y quedaron ${w} pisos más abajo, en una sala apartada. Mi maestra no volvió, y yo… yo solo sé hacer clavos. Si los traés, aprenderé de ellos y vos los usarás mejor que nadie. ¡Te lo ruego!»`,
+  accept:'«¡Gracias, gracias! ¡Ya te marqué la sala! ¡Y tené cuidado! ¡Por favor, tené cuidado!»',
+  potion:'«¡Ay! ¡Gracias! ¡Me siento… mucho mejor! ¡Qué amable!»',
+  lore:'Salió con su maestra a recobrar los Planos de la Fragua Real. La maestra no volvió. Hild apenas terminó de aprender a hacer clavos, pero tiene las manos más firmes de lo que cree.',
+  deliver:'«¡Mi maestra estaría tan orgullosa! Y yo… yo te debo una vida entera. ¡Tomá esto!»',done:'Sonríe, abrazando los Planos contra el pecho.'},
+ {name:'Ilar, discípulo del Archimago',
+  ask:(w,r)=>`«El <b>${r}</b> yace ${w} pisos más abajo, en una sala apartada donde duermen sus guardianes. Mi maestro habría dicho "sé prudente". Yo digo: cuidado. Un solo error y las guardas se activan. ¿Podrías… recobrarlo?»`,
+  accept:'«Sabía que lo harías. Tu mapa ya registra la sala. Y recuerda: el conocimiento pesa, pero se carga.»',
+  potion:'«Una atención poco científica, pero agradecida. Debo reconocerlo.»',
+  lore:'Su maestro escribió el Códice con décadas de saber; Ilar apenas lo copió. Teme que el original se pierda. Habla con solemnidad, aunque a veces se le escapa la edad que tiene.',
+  deliver:'«El saber está a salvo. Toma esto, y no olvides: lo que sabes pesa menos que lo que ignoras.»',done:'Hojea el Códice con reverencia.'}];
+const SURV_GREED={name:'Vash, buscatesoros',
+  ask:(w,r)=>`«Shh, bajá la voz. Hay un <b>${r}</b> de la Corona ${w} pisos más abajo, en una sala apartada, con bichos durmiendo. Mi pierna dice que no. Traémelo y te pago en oro, bien, y sin preguntas.»`,
+  accept:'«Trato hecho. Te marqué la sala, que no se diga que no colaboro. Y no le cuentes a nadie.»',
+  potion:'«Aprecio la inversión. Cada moneda cuenta. Ahora, andá.»',
+  lore:'Se ríe, nervioso. «¿Por qué lo quiero? Digamos que hay gente en la superficie que paga más que el Rey. No me juzgues: nadie baja acá por caridad.»',
+  deliver:'«Hermoso. Ya ni recuerdo cuánto voy a ganar. Ahí tenés tu parte, sin preguntas.»',done:'Guarda la reliquia bajo la capa y mira a los costados.'};
+const SURV_PRIEST={name:'Hermano Teodoro, peregrino',
+  ask:(w,r)=>`«Que la luz te guíe, viajero. El <b>${r}</b> debe volver a manos justas: está ${w} pisos más abajo, en una sala remota. No tengo oro, pero sí la bendición del camino. ¿Lo traerías?»`,
+  accept:'«Que la luz te acompañe. Marqué la sala en tu mapa. Ve en paz.»',
+  potion:'«Que la luz te lo devuelva, hijo mío.»',
+  lore:'Cierra los ojos. «Vine a dar descanso a los caídos. Me quedé sin fuerzas a mitad de camino. Esta reliquia pertenece a una orden que ya no existe; no debería estar en la oscuridad.»',
+  deliver:'«La orden descansa. Recibe lo que puedo darte.»',done:'Reza en voz baja, con las manos juntas.'};
+function survNpc(m){return m.kind==='codicioso'?SURV_GREED:m.kind==='sacerdote'?SURV_PRIEST:SURV_NPC[m.zone];}
+const RELIC_BONUS=[
+  {short:'escaleras marcadas',desc:'Al entrar a un piso se marcan sus escaleras en el mapa.'},
+  {short:'+15% oro, tiendas −20%',desc:'+15% de oro encontrado y −20% en los precios de las tiendas.'},
+  {short:'+10% de daño',desc:'+10% de daño a todos tus ataques.'},
+  {short:'arma y armadura +1, sin óxido',desc:'Tu arma y tu armadura equipadas valen +1 (como un encantamiento) y el óxido del Aquator ya no te afecta.'},
+  {short:'identifica ítems, ve Mimics',desc:'Los objetos mágicos se identifican solos y el Códice te avisa de los cofres Mimic cercanos.'}];
+const _placePlayerBase=placePlayer;
+placePlayer=function(fi,entry){const r=_placePlayerBase.apply(this,arguments);
+  if(pl.crelic&&pl.crelic.zone===0&&floors[fi]&&!floors[fi].isSurface){const fl=floors[fi];[T.SD,T.SU].forEach(t=>{const p=mareaFindTile(fl,t);if(p&&fl.cells[p.y][p.x])fl.cells[p.y][p.x].exp=true;});}
+  if(floors[fi])applyZoneBuff(floors[fi],fi);
+  return r;};
+// ── Refuerzo de enemigos por zona (dic 2026): +HP y +ataque a TODAS las criaturas, jefes incluidos ──
+const ZONE_BUFF=[0.10,0.20,0.30,0.40,0.50],DRAGON_BUFF=0.60; // zona 1..5; el Dragón Dorado tiene el suyo
+function zoneBuffOf(e,fi){return 1+(e.type==='dragon_dorado'?DRAGON_BUFF:ZONE_BUFF[sealZoneIdx(fi)]);}
+function zoneDmg(e,x){return(x>0&&e&&e.zoneMul)?Math.max(1,Math.round(x*e.zoneMul)):x;}
+function applyZoneBuff(fl,fi){ // idempotente: cada enemigo se refuerza una sola vez (marca zb); cubre spawns de eventos, invocaciones y saves viejos
+  if(!fl||fi==null||fi<0||!fl.enemies)return;
+  for(const e of fl.enemies){
+    if(e.zb||e.isDecoy||e.eventEcho||e.type==='reflejo_escarcha')continue; // el Reflejo se calibra contra el jugador
+    const m=zoneBuffOf(e,fi);
+    e.hp=Math.max(1,Math.round(e.hp*m));e.maxHp=Math.max(e.hp,Math.round(e.maxHp*m));
+    e.guardianMul=(e.guardianMul||1)*m;e.zoneMul=m;e.zb=m;
+  }
+}
+function codiceTick(){ // Códice del Archimago: identifica todo lo mágico y avisa de Mimics en 3 casillas
+  if(!pl.crelic||pl.crelic.zone!==4)return;
+  let n=0;
+  SLOTS.forEach(sl=>{const eq=pl[sl.key];if(eq&&isMagical(eq)&&!eq.identified){eq.identified=true;n++;}(pl[sl.invKey]||[]).forEach(it=>{if(isMagical(it)&&!it.identified){it.identified=true;n++;}});});
+  (pl.wands||[]).forEach(w=>{if(w&&!w.identified){w.identified=true;n++;}});
+  if(n)msg(`📖 El Códice identifica ${n} objeto${n>1?'s':''} por vos.`);
+  const fl=floors[cur];if(!fl||fl.isSurface)return;
+  for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const c=fl.cells[pl.y+dy]?.[pl.x+dx];
+    if(c&&c.t===T.CHEST&&!c.evChest&&!c.mimicSeen&&cellEsMimic(c)){c.mimicSeen=true;msg('📖 El Códice te advierte: ese cofre es un Mimic.');pushFloat('¡MIMIC!','#e05040',pl.x+dx,pl.y+dy);}}
+}
+function relicBuffMul(kind){const z=pl.crelic&&pl.crelic.zone;if(z==null)return 1;if(kind==='dmg'&&z===2)return 1.10;if(kind==='gold'&&z===1)return 1.15;return 1;}
+function relicPrice(p){return(pl.crelic&&pl.crelic.zone===1)?Math.max(1,Math.round(p*0.8)):p;}
+function cadaverAsk(m){return survNpc(m).ask(CADAVER_WORD[m.k],m.relic);}
+function cadaverPickup(it){ // true si se levantó
+  const cfl=floors[it.cf],ev=cfl&&(cfl.events||[]).find(e=>e.id==='cadaver'&&e.mission);
+  if(pl.crelic){msg('🔶 Ya llevás una reliquia. Solo podés cargar una a la vez.');return false;}
+  pl.crelic={n:it.name,zone:it.zone,cf:it.cf};
+  const bn=RELIC_BONUS[it.zone];
+  if(it.stolen){msg(`🔶 ¡Recuperás el ${it.name}! (${bn.short})`);delete it.stolen;}
+  else{
+    const m=ev&&ev.mission;if(m){m.relicTaken=true;m.got=true;}
+    msg(`🔶 Tomás el ${it.name}. Va a tu espacio de Reliquia y te da: ${bn.desc} Podés quedártela o entregarla a quien la busca (piso ${it.cf+1}).`);
+    if(m&&m.rf===cur){ // pedestal: puede despertar a la guarida
+      const g=floors[cur].enemies.filter(e=>e.relicGuard&&e.alive&&e.asleep);
+      if(g.length&&Math.random()<CADAVER_PEDESTAL){g.forEach(e=>{e.asleep=false;});msg('⚠️ ¡El pedestal cruje! La guarida despierta.');flash=300;flashCol='#a02818';}
+    }
+  }
+  flash=Math.max(flash||0,260);flashCol='#e8c060';return true;
+}
+function stealRelic(enemy){ // Duende/Ninfa se llevan la reliquia y la esconden en otra sala del piso
+  const fl=floors[cur],rel=pl.crelic;enemy.alive=false;
+  const here=fl.rooms.findIndex(r=>pl.x>=r.x&&pl.x<r.x+r.w&&pl.y>=r.y&&pl.y<r.y+r.h);
+  const cands=[];fl.rooms.forEach((r,ri)=>{if(ri===here)return;for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){const c=fl.cells[y][x];if(c.t===T.FLOOR&&!c.prop&&!fl.items.some(i=>i.x===x&&i.y===y)&&!fl.enemies.some(e=>e.alive&&e.x===x&&e.y===y))cands.push({x,y});}});
+  if(!cands.length){msg('🔶 Casi te la roban, pero fallan el golpe.');return false;}
+  const p=cands[rnd(cands.length)];fl.items.push({x:p.x,y:p.y,type:'relicq',name:rel.n,zone:rel.zone,cf:rel.cf,stolen:true});
+  pl.crelic=null;msg(`🔶 ¡Te robaron el ${rel.n}! Lo escondieron en otra sala de este piso: se marca con un "?" en el mapa.`);
+  pushFloat('¡ROBADA!','#e8c060',pl.x,pl.y);flash=300;flashCol='#a02818';return true;
+}
+function cadaverDevourer(fl){ // 25%: lo que lo hirió sigue cerca
+  const pool=(FPOOL[Math.min(cur,FPOOL.length-1)]||FPOOL[FPOOL.length-1]).filter(t=>ET[t]&&t!=='dragon_dorado'&&!ET[t].aquatic);
+  const cand=eventBfsDist(fl,pl.x,pl.y,7).filter(c=>c.d>=4&&fl.cells[c.y][c.x].t===T.FLOOR&&!fl.enemies.some(e=>e.alive&&e.x===c.x&&e.y===c.y)&&!fl.items.some(i=>i.x===c.x&&i.y===c.y));
+  if(!cand.length||!pool.length)return 0;
+  const n=1+rnd(2);let done=0;
+  for(let i=0;i<n&&cand.length;i++){const k=rnd(cand.length),c=cand.splice(k,1)[0];spawnEventEnemy(fl,pool[rnd(pool.length)],c.x,c.y);done++;}
+  return done;
+}
+function cadaverPay(fl,ev){
+  const m=ev.mission,fi=floors.indexOf(fl),mul=m.healed?CADAVER_HEAL_MUL:1,N=survNpc(m);
+  const G=Math.round((CADAVER_GOLD_BASE2+CADAVER_GOLD_PER_FLOOR2*(fi+1))*GOLD_MULT*mul);
+  const rel=pl.crelic;pl.crelic=null;m.state='done';ev.used=true;
+  let t=`Entregás el ${rel.n}. <br><i>${N.deliver}</i><br>`;
+  if(m.kind==='codicioso'){const g=Math.round(G*CADAVER_GREED_MUL);pl.gold+=g;t+=`+${g}🪙 (sin XP).`;}
+  else if(m.kind==='sacerdote'){pl.hp=pl.maxHp;const n=removeAllCurses();pl.hpFlatBonus=(pl.hpFlatBonus||0)+CADAVER_PRIEST_HP;recomputeMaxHP();pl.hp=pl.maxHp;
+    const xp=pl.level>=MAX_LEVEL?0:Math.round(pl.xpNext*CADAVER_PRIEST_XP*mul);t+=`Vida completa${n?`, ${n} maldición(es) removida(s)`:''}, <b>+${CADAVER_PRIEST_HP} de vida máxima permanente</b>${xp?` y +${xp} XP`:''}.`;if(xp)gainXP(xp);}
+  else{const xp=Math.round(pl.xpNext*CADAVER_XP_PCT*mul);pl.gold+=G;
+    if(pl.level>=MAX_LEVEL){const g2=Math.round(G*0.5);pl.gold+=g2;t+=`+${G+g2}🪙.`;}
+    else{t+=`+${G}🪙 y +${xp} XP (${Math.round(CADAVER_XP_PCT*mul*100)}% del siguiente nivel).`;gainXP(xp);}}
+  if(m.healed)t+=' (Pago extra: no olvidó tu poción.)';
+  msg('🤝 '+t.replace(/<br>/g,' ').replace(/<[^>]+>/g,''));flash=400;flashCol='#e8c060';return t;
+}
+function cadaverMenu(fl,ev,extra){
+  const m=ev.mission,fi=floors.indexOf(fl);
+  const N=survNpc(m),name=N.name;
+  const carry=pl.crelic&&pl.crelic.cf===fi;
+  const opts=[];
+  if(carry){
+    const lab=m.kind==='codicioso'?'💰 Venderle la reliquia':m.kind==='sacerdote'?'🙏 Entregar la reliquia':'👑 Entregar la reliquia';
+    const desc=m.kind==='codicioso'?'Mucho oro, sin XP':m.kind==='sacerdote'?'Curación, +12 de vida máxima y algo de XP':'Oro y 40% de la XP del siguiente nivel';
+    opts.push({label:lab,desc:desc+' — perdés el bono de llevarla',btn:'Entregar',fn:()=>({title:'🤝 '+name,sub:'Trato hecho',text:cadaverPay(fl,ev),options:[],closeLabel:'Cerrar'})});
+  }
+  if(m.state==='idle')opts.push({label:'🤝 Aceptar el encargo',desc:'Marca la sala en el mapa',btn:'Aceptar',fn:()=>{m.state='open';let t=N.accept+' <br><span style="color:#e8c060">Se marcó con un “?” en el mapa del piso '+(m.rf+1)+' la sala de la reliquia.</span>';
+      if(!m.got&&Math.random()<CADAVER_DEVORER){const n=cadaverDevourer(fl);if(n){t+=' <br><span style="color:#e05040">Un gruñido a tus espaldas: lo que lo hirió sigue cerca…</span>';flash=300;flashCol='#a02818';}}
+      return cadaverMenu(fl,ev,t);}});
+  if(m.state!=='done'&&!m.healed&&(pl.potions||0)>0&&!carry)opts.push({label:'🧪 Darle una poción',desc:'',btn:'Dar',fn:()=>{pl.potions--;m.healed=true;return cadaverMenu(fl,ev,N.potion);}});
+  if(m.state!=='done')opts.push({label:'💬 Preguntarle',desc:'',btn:'Preguntar',fn:()=>({title:'💬 '+name,sub:'',text:N.lore,options:[{label:'← Volver',desc:'',btn:'Volver',fn:()=>cadaverMenu(fl,ev)}],closeLabel:'Cerrar'})});
+  let text=extra||(m.state==='idle'?cadaverAsk(m):m.state==='done'?N.done:carry?'Ves que traés lo que buscaba.':`Te espera. La reliquia está ${CADAVER_WORD[m.k]} pisos más abajo (piso ${m.rf+1}).`);
+  if(!carry&&m.got&&m.state==='open'&&!extra)text='Notás que no llevás la reliquia. «¿La perdiste?…»';
+  return {title:'🩹 '+name,sub:`Piso ${fi+1} · reliquia: ${m.relic}`,text,options:opts,closeLabel:'← Seguir camino'};
+}
+EVENT_HANDLERS.cadaver=function(fl,ev){
+  const m=ev.mission;if(!m)return false;
+  if(m.state==='done'){const N=survNpc(m);msg(`🩹 ${N.name.split(',')[0]}: ${N.done}`);return true;}
+  openEventDialog(cadaverMenu(fl,ev));return true;
+};
+function drawSurvivor(sx,sy,ev,vis){
+  const m=ev.mission;if(!m){drawCadaver(sx,sy,ev,vis);return;}
+  drawCadaver(sx-15,sy+3,ev,vis,true); // el compañero caído
+  const a=vis?1:0.6,t=animT,done=m.state==='done',OUT='#160a08';
+  const pal=[['#4a7ab0','#2a4a78'],['#8a3a6a','#5a2044'],['#7a7a82','#4a4a54'],['#a8602a','#6a3a18'],['#5a3a9a','#3a2268']][m.zone];
+  const robe=m.kind==='sacerdote'?['#e8e0c8','#a8a090']:m.kind==='codicioso'?['#4a3a2a','#2a2016']:pal;
+  const x=sx+10,y=sy+2;
+  CX.save();CX.globalAlpha=a;CX.lineJoin='round';CX.lineWidth=1.5;CX.strokeStyle=OUT;
+  CX.fillStyle='rgba(0,0,0,.35)';CX.beginPath();CX.ellipse(x,y+10,11,3.5,0,0,Math.PI*2);CX.fill();
+  // sentado contra la pared: torso inclinado, piernas flexionadas
+  const g=CX.createLinearGradient(x-8,y-8,x+7,y+10);g.addColorStop(0,robe[0]);g.addColorStop(1,robe[1]);CX.fillStyle=g;
+  CX.beginPath();CX.moveTo(x-7,y+9);CX.quadraticCurveTo(x-9,y-4,x-2,y-7);CX.quadraticCurveTo(x+6,y-7,x+7,y+2);CX.lineTo(x+9,y+9);CX.closePath();CX.fill();CX.stroke();
+  CX.fillStyle='rgba(255,255,255,.2)';CX.beginPath();CX.moveTo(x-6,y+2);CX.quadraticCurveTo(x-6,y-5,x-1,y-6);CX.quadraticCurveTo(x-3,y-1,x-3,y+4);CX.closePath();CX.fill();
+  CX.fillStyle='#3a3a44';CX.beginPath();CX.ellipse(x+9,y+9,5,2.6,0,0,Math.PI*2);CX.fill();CX.stroke(); // botas
+  // vendaje con sangre
+  CX.fillStyle='#e8dcc0';CX.fillRect(x-7,y+1,13,3);CX.strokeRect(x-7,y+1,13,3);CX.fillStyle='rgba(170,30,26,.8)';CX.beginPath();CX.ellipse(x+1,y+2.5,2.4,1.4,0,0,Math.PI*2);CX.fill();
+  // cabeza
+  CX.fillStyle='#d4b090';CX.beginPath();CX.arc(x,y-11,4.6,0,Math.PI*2);CX.fill();CX.stroke();
+  if(m.kind==='sacerdote'){CX.fillStyle='#e8e0c8';CX.beginPath();CX.arc(x,y-12.5,5,Math.PI,0);CX.fill();CX.stroke();}
+  else if(m.kind==='codicioso'){CX.fillStyle='#2a1c14';CX.beginPath();CX.arc(x,y-12.5,5,Math.PI,0);CX.fill();CX.fillStyle='#e6b830';CX.beginPath();CX.arc(x+6,y+5,1.6,0,Math.PI*2);CX.fill();}
+  else{CX.fillStyle='#3a2a1c';CX.beginPath();CX.arc(x-0.5,y-12.5,4.8,Math.PI*1.05,Math.PI*1.95);CX.fill();}
+  CX.fillStyle='#1a0e0a';CX.fillRect(x-2.6,y-11.4,1.6,1.4);CX.fillRect(x+1.2,y-11.4,1.6,1.4);
+  // respiración leve
+  if(!done){const bob=Math.sin(t*2.4)*1.2;CX.fillStyle='rgba(255,255,255,0)';
+    const pu=0.6+0.4*Math.sin(t*3.2),sh=m.relicTaken||(pl.crelic&&pl.crelic.cf===floors.indexOf(floors.find(f=>f.events&&f.events.includes(ev))));
+    CX.fillStyle=`rgba(255,226,130,${0.9*pu})`;CX.font='bold 13px Cinzel,serif';CX.textAlign='center';CX.textBaseline='middle';CX.strokeStyle='rgba(30,16,4,.9)';CX.lineWidth=2.5;
+    const mk=sh?'!':(m.state==='idle'?'?':'…');CX.strokeText(mk,x,y-23+bob);CX.fillText(mk,x,y-23+bob);}
+  CX.restore();
+}
+function drawRelicItem(sx,sy,it){
+  const t=animT,pu=0.6+0.4*Math.sin(t*3),bob=Math.sin(t*2)*1.2;
+  const gl=CX.createRadialGradient(sx,sy,0,sx,sy,TL*0.55);gl.addColorStop(0,`rgba(255,220,120,${0.55*pu})`);gl.addColorStop(1,'rgba(255,220,120,0)');CX.fillStyle=gl;CX.beginPath();CX.arc(sx,sy,TL*0.55,0,Math.PI*2);CX.fill();
+  CX.fillStyle='rgba(0,0,0,.35)';CX.beginPath();CX.ellipse(sx,sy+8,7,2,0,0,Math.PI*2);CX.fill();
+  CX.save();CX.translate(sx,sy+2+bob*0.6);CX.lineJoin='round';const OUT='#2a1608';CX.strokeStyle=OUT;CX.lineWidth=1.4;
+  const z=it.zone||0;
+  if(z===1){ // Medallón
+    const g=CX.createRadialGradient(-2,-3,0,0,0,9);g.addColorStop(0,'#fff0a0');g.addColorStop(0.6,'#e0a830');g.addColorStop(1,'#8a5c10');CX.fillStyle=g;CX.beginPath();CX.arc(0,0,8,0,Math.PI*2);CX.fill();CX.stroke();
+    CX.strokeStyle='rgba(120,70,10,.8)';CX.lineWidth=1;CX.beginPath();CX.arc(0,0,5,0,Math.PI*2);CX.stroke();CX.fillStyle='#9a2a20';CX.beginPath();CX.moveTo(0,-3);CX.lineTo(3,0);CX.lineTo(0,3);CX.lineTo(-3,0);CX.closePath();CX.fill();
+  }else{ // rollo / carta / planos / códice: pergamino con cinta roja
+    const pg=CX.createLinearGradient(-8,-6,8,8);pg.addColorStop(0,'#f6e4b0');pg.addColorStop(1,'#c8a460');CX.fillStyle=pg;
+    CX.beginPath();CX.rect(-8,-6,16,12);CX.fill();CX.stroke();CX.fillStyle='#e8d098';CX.beginPath();CX.ellipse(-8,0,2.4,6,0,0,Math.PI*2);CX.fill();CX.stroke();CX.beginPath();CX.ellipse(8,0,2.4,6,0,0,Math.PI*2);CX.fill();CX.stroke();
+    CX.fillStyle='#b02a22';CX.fillRect(-1.5,-6,3,12);CX.strokeRect(-1.5,-6,3,12);CX.fillStyle='#e8c060';CX.beginPath();CX.arc(0,0,2.2,0,Math.PI*2);CX.fill();CX.stroke();
+  }
+  CX.restore();
+  CX.fillStyle=`rgba(255,250,215,${0.9*pu})`;CX.font='8px serif';CX.textAlign='center';CX.textBaseline='middle';CX.fillText('✦',sx+9,sy-8+bob);
+}
+function drawCadaver(sx,sy,ev,vis,noMark){
+  const m=ev.mission,a=vis?1:0.6,done=m&&m.state==='done';
+  CX.save();CX.globalAlpha=a;CX.lineJoin='round';const OUT='#160a08';
+  // charco de sangre seca con brillo
+  CX.fillStyle=done?'rgba(60,24,20,.45)':'rgba(96,14,12,.8)';CX.beginPath();CX.ellipse(sx+1,sy+7,17,7,0,0,Math.PI*2);CX.fill();
+  CX.fillStyle='rgba(190,60,50,.18)';CX.beginPath();CX.ellipse(sx-4,sy+5,7,2.4,0,0,Math.PI*2);CX.fill();
+  CX.fillStyle='rgba(0,0,0,.35)';CX.beginPath();CX.ellipse(sx,sy+9,15,4,0,0,Math.PI*2);CX.fill();
+  CX.lineWidth=1.4;
+  // mochila rota, abierta, con cosas desparramadas
+  const bg=CX.createLinearGradient(sx+6,sy-1,sx+17,sy+9);bg.addColorStop(0,'#8a5a2e');bg.addColorStop(1,'#4a2c14');CX.fillStyle=bg;CX.strokeStyle=OUT;
+  CX.beginPath();CX.moveTo(sx+6,sy+7);CX.lineTo(sx+8,sy-1);CX.lineTo(sx+16,sy+1);CX.lineTo(sx+18,sy+8);CX.closePath();CX.fill();CX.stroke();
+  CX.strokeStyle='#c8a468';CX.lineWidth=0.9;CX.beginPath();CX.moveTo(sx+9,sy+1);CX.lineTo(sx+12,sy+5);CX.lineTo(sx+10,sy+7);CX.stroke();
+  CX.fillStyle='#e4d4a8';CX.strokeStyle=OUT;CX.lineWidth=1;CX.save();CX.translate(sx+19,sy+8);CX.rotate(0.35);CX.fillRect(-4,-2.5,8,5);CX.strokeRect(-4,-2.5,8,5);CX.restore(); // nota
+  CX.fillStyle='#e6b830';[[-6,11],[-2,13],[3,12]].forEach(([dx,dy])=>{CX.beginPath();CX.ellipse(sx+dx-8,sy+dy-3,2.2,1.4,0,0,Math.PI*2);CX.fill();});
+  // cuerpo caído: capa, torso, piernas, cabeza
+  CX.lineWidth=1.5;CX.strokeStyle=OUT;
+  const cg=CX.createLinearGradient(sx-14,sy-6,sx+4,sy+10);cg.addColorStop(0,'#6a3e3a');cg.addColorStop(0.55,'#46262a');cg.addColorStop(1,'#26121a');CX.fillStyle=cg;
+  CX.beginPath();CX.moveTo(sx-15,sy+6);CX.quadraticCurveTo(sx-13,sy-6,sx-3,sy-6);CX.quadraticCurveTo(sx+6,sy-5,sx+7,sy+3);CX.quadraticCurveTo(sx+4,sy+10,sx-6,sy+9);CX.quadraticCurveTo(sx-12,sy+10,sx-15,sy+6);CX.closePath();CX.fill();CX.stroke();
+  CX.fillStyle='rgba(255,210,180,.22)';CX.beginPath();CX.moveTo(sx-13,sy+2);CX.quadraticCurveTo(sx-12,sy-5,sx-4,sy-5);CX.quadraticCurveTo(sx-8,sy-2,sx-9,sy+3);CX.closePath();CX.fill(); // luz arriba-izq.
+  CX.fillStyle='#3a3a44';CX.strokeStyle=OUT;CX.beginPath();CX.ellipse(sx+7,sy+1,6,2.8,0.15,0,Math.PI*2);CX.fill();CX.stroke(); // botas
+  CX.fillStyle='#c8a890';CX.beginPath();CX.arc(sx-12,sy-1,4.6,0,Math.PI*2);CX.fill();CX.stroke(); // cabeza
+  CX.fillStyle='#2a1c14';CX.beginPath();CX.arc(sx-13.2,sy-2.4,4.3,Math.PI*1.0,Math.PI*1.95);CX.fill(); // pelo
+  CX.strokeStyle='#3a1210';CX.lineWidth=1.1;CX.beginPath();CX.moveTo(sx-9,sy+3);CX.lineTo(sx-3,sy+1);CX.moveTo(sx-8,sy+5);CX.lineTo(sx-1,sy+5);CX.stroke(); // desgarrones
+  CX.fillStyle='rgba(160,20,16,.75)';CX.beginPath();CX.ellipse(sx-4,sy+2,3.2,2,0.3,0,Math.PI*2);CX.fill();
+  if(m&&!done&&!noMark){ // marca dorada flotante: hay algo para leer / entregar
+    const bob=Math.sin(animT*2.4)*2,pu=0.6+0.4*Math.sin(animT*3.2),take=m.relicTaken;
+    CX.fillStyle=`rgba(255,226,130,${0.85*pu})`;CX.font='bold 13px Cinzel,serif';CX.textAlign='center';CX.textBaseline='middle';CX.strokeStyle='rgba(30,16,4,.9)';CX.lineWidth=2.5;CX.strokeText(take?'!':'?',sx,sy-17+bob);CX.fillText(take?'!':'?',sx,sy-17+bob);
+  }
+  CX.restore();
+}
 // ═══ 🔷 ALTAR DE RUNAS (Zona 5) ═══ 3 runas al azar de 6; elegís UNA, permanente hasta el final de la partida (con su desventaja). Una sola vez.
 const RUNA_VIDA_HP=1.12,RUNA_VIDA_CURA=0.75,RUNA_SILENCIO_DMG=1.10;
 const RUNAS=[
@@ -6817,7 +7540,7 @@ function plAtk(enemy,ranged,opts={}){
     if(enemy.heat>=GOLEM_HEAT_CAP){
       enemy.heat=0;
       if(dist2(enemy,pl)===1){
-        const expDmg=8+rnd(8);
+        const expDmg=zoneDmg(enemy,8+rnd(8));
         dealDamageToPlayer(expDmg,{flashMs:400,flashColor:'#ff6020',lockRegen:true,
           floatColor:'#ff8030',message:d=>TEXTS.ENEMY_HIT(E,d),
           deathCause:`Calcinado por la Sobrecarga del Golem de Piedra en Piso ${pl.floor}`});
@@ -6878,9 +7601,9 @@ function killEnemy(enemy){
   // kill, ni drop. Revela que era falso, nada más.
   if(enemy.isDecoy){enemy.alive=false;msg(TEXTS.WITCH_DECOY_POP);pushBurst(enemy.x,enemy.y,'#a060e0',12);return;}
   const E=ET[enemy.type];
-  const rwM=enemy.rewardMul||1;
-  enemy.alive=false;dropKeyOf(enemy);pl.gold+=goldFound((rnd((enemy.gBase??E.g)+1)+1)*GOLD_MULT*GOLD_KILL_SCALE*rwM);if(!enemy.eventEcho){pl.kills++;pl.killsByType=pl.killsByType||{};pl.killsByType[enemy.type]=(pl.killsByType[enemy.type]||0)+1;} // Etapa 3f: bajas por tipo (los Ecos no cuentan)
-  const xpGanado=Math.max(1,stochRound((enemy.xpBase??E.xp)*XP_KILL_SCALE*rwM)); // etapa 1 de duración: ver XP_KILL_SCALE
+  const rwM=enemy.rewardMul||1,rwG=rwM*rewardFloorMul('gold'),rwX=rwM*rewardFloorMul('xp'); // Ventisca: +25% oro y XP en ese piso
+  enemy.alive=false;dropKeyOf(enemy);pl.gold+=goldFound((rnd((enemy.gBase??E.g)+1)+1)*GOLD_MULT*GOLD_KILL_SCALE*rwG);if(!enemy.eventEcho){pl.kills++;pl.killsByType=pl.killsByType||{};pl.killsByType[enemy.type]=(pl.killsByType[enemy.type]||0)+1;} // Etapa 3f: bajas por tipo (los Ecos no cuentan)
+  const xpGanado=Math.max(1,stochRound((enemy.xpBase??E.xp)*XP_KILL_SCALE*rwX)); // etapa 1 de duración: ver XP_KILL_SCALE
   if(pl.level<MAX_LEVEL)msg(TEXTS.ENEMY_XP_GAINED(E.n,xpGanado)); // antes de gainXP: pl.level todavía refleja si el tope YA estaba alcanzado antes de este kill
   gainXP(xpGanado);
   unlockCreature(enemy.type);
@@ -6974,7 +7697,7 @@ function killEnemy(enemy){
   // jugador si está adyacente (mismo criterio que la Sobrecarga del Golem: jefe/criatura
   // solitaria en la práctica, no hace falta el pipeline completo de daño a otros enemigos).
   if(E.explodeOnDeath&&dist2(enemy,pl)===1){
-    const edmg=pl.godMode?0:4+rnd(6);
+    const edmg=pl.godMode?0:zoneDmg(enemy,4+rnd(6));
     dealDamageToPlayer(edmg,{flashMs:350,flashColor:'#608040',lockRegen:true,
       floatColor:'#90c060',message:d=>TEXTS.DROWNED_EXPLODE(d),
       deathCause:`Envenenado por el gas de un Ahogado en Piso ${pl.floor}`});
@@ -7004,6 +7727,7 @@ function killEnemy(enemy){
 // daño (y abortan el ataque); el resto DESPUÉS de la tirada.
 // Devuelve true si el "ataque" fue un robo y el turno del enemigo ya quedó resuelto.
 function resolveThiefSpecials(enemy,E){
+  if((E.stealGold||E.stealItem)&&pl.crelic&&Math.random()<0.6&&stealRelic(enemy))return true; // la reliquia es el botín preferido
   // Duende: roba oro y desaparece, no golpea de verdad
   if(E.stealGold){
     const stolen=Math.min(pl.gold,10+rnd(20+pl.floor*3));
@@ -7027,6 +7751,7 @@ function resolveEnemySpecials(enemy,E,dmg){
   if(enemy.type==='vampiro'){let d=Math.max(1,Math.floor(dmg*0.25));if(hasRelic('Anillo del Rey Pálido'))d=Math.max(1,Math.floor(d/2));pl.hpDrainTotal=(pl.hpDrainTotal||0)+d;recomputeMaxHP();msg(TEXTS.VAMPIRE_DRAIN(d));}
   // Aquator: oxida la armadura equipada (no hace daño de HP)
   if(E.rustArmor){
+    if(pl.crelic&&pl.crelic.zone===3){msg('⚒️ Los Planos de la Fragua te protegen: el óxido no prende en tu armadura.');pushFloat('SIN ÓXIDO','#e8c060',pl.x,pl.y);return false;}
     if(pl.armor.def>0){pl.armor={...pl.armor,def:Math.max(0,pl.armor.def-1)};msg(TEXTS.AQUATOR_CORRODE);}
     else msg(TEXTS.AQUATOR_CORRODE_FAIL);
     pushFloat('¡OXIDADO!','#60a0c0',pl.x,pl.y);
@@ -7322,6 +8047,7 @@ function pushAdjacentEnemies(tiles){
   });
 }
 function dealDamageToPlayer(rawDmg,opts){
+  if(rawDmg>0&&!(opts&&opts.noPond))_pondHit=true; // Estanque helado: un golpe recibido sobre el hielo lo rompe (los DoT no cuentan)
   let dmg=pl.godMode?0:rawDmg; // re-chequeo inofensivo: los sitios que cortocircuitan rnd() por godMode ya mandan 0
   // Inquebrantable (Baluarte, nivel 35): invulnerabilidad TOTAL mientras dura — ni siquiera
   // el veneno (que ignora todas las demás reducciones) la atraviesa. Se chequea antes que
@@ -7975,7 +8701,7 @@ function tickDots(actor,seMovio,esJugador){
     // (si total=2 y quedan 0, este es el tick 2/2, el último — así el jugador sabe que
     // este es el golpe final sin tener que contar mensajes anteriores).
     const venTickActual=(actor.venenoTurnosTotal||1)-actor.venenoTurnos;
-    if(esJugador)dealDamageToPlayer(actor.venenoDmg,{flashMs:150,flashColor:'#60c040',lockRegen:true,
+    if(esJugador)dealDamageToPlayer(actor.venenoDmg,{flashMs:150,noPond:true,flashColor:'#60c040',lockRegen:true,
       floatColor:'#60c040',message:d=>TEXTS.VENENO_TICK(d,venTickActual,actor.venenoTurnosTotal),ignoraReduccion:true,
       deathCause:`Envenenado en Piso ${pl.floor}`});
     else actor.hp-=Math.floor(actor.venenoDmg*multJuicioExpuesto(actor));
@@ -7988,7 +8714,7 @@ function tickDots(actor,seMovio,esJugador){
     // habilidad, tomar una poción) deja el daño completo, el nivel "combate".
     const dmgReal=seMovio?Math.ceil(actor.sangradoDmg/SANGRADO_DIV_CAMINAR):actor.sangradoDmg;
     const sanTickActual=(actor.sangradoTurnosTotal||1)-actor.sangradoTurnos;
-    if(esJugador)dealDamageToPlayer(dmgReal,{flashMs:150,flashColor:'#c83030',lockRegen:true,
+    if(esJugador)dealDamageToPlayer(dmgReal,{flashMs:150,noPond:true,flashColor:'#c83030',lockRegen:true,
       floatColor:'#c83030',message:d=>TEXTS.SANGRADO_TICK(d,sanTickActual,actor.sangradoTurnosTotal),
       deathCause:`Desangrado en Piso ${pl.floor}`});
     else actor.hp-=Math.floor(dmgReal*multJuicioExpuesto(actor));
@@ -8014,7 +8740,7 @@ function tickDots(actor,seMovio,esJugador){
     actor.quemaduraTurnos--;
     pushSparkle(actor.x,actor.y,'#ff6010'); // mismo patrón visual que el veneno, color de fuego
     const quemTickActual=(actor.quemaduraTurnosTotal||1)-actor.quemaduraTurnos;
-    if(esJugador)dealDamageToPlayer(actor.quemaduraDmg,{flashMs:150,flashColor:'#ff6010',lockRegen:true,
+    if(esJugador)dealDamageToPlayer(actor.quemaduraDmg,{flashMs:150,noPond:true,flashColor:'#ff6010',lockRegen:true,
       floatColor:'#ff6010',message:d=>TEXTS.QUEMADURA_TICK(d,quemTickActual,actor.quemaduraTurnosTotal),
       deathCause:`Quemado vivo en Piso ${pl.floor}`});
     else actor.hp-=Math.floor(actor.quemaduraDmg*multJuicioExpuesto(actor));
@@ -10942,6 +11668,7 @@ function checkTile(){
       if(fl.seal){fl.seal.have++;fl.seal.nameKnown=true;if(fl.seal.have>=fl.seal.need&&!fl.seal.open){fl.seal.open=true;msg(fl.seal.known?TEXTS.SEAL_OPENED(fl.seal):TEXTS.SEAL_OPENED_BLIND());fl.seal.known=true;flash=500;flashCol='#e0c060';}else msg(TEXTS.SEAL_PIECE(fl.seal,it));}
       return false;
     }
+    if(it.type==='relicq')return cadaverPickup(it)?false:true;
     if(it.type==='key'){pl.keys=pl.keys||[0,0,0,0,0];const z=it.zone||0;pl.keys[z]++;msg('🗝 Recogés una '+KEY_NAMES[z]+'. Abre una puerta trabada de esa zona.');flash=200;flashCol=KEY_COLS[z][0];return false;}
     if(it.type==='scroll'){
       const M={reveal:['revealScrolls','CHEST_REVEAL_SCROLL'],ident:['identifyScrolls','PICKUP_IDENT_SCROLL'],enchant:['enchantScrolls','CHEST_ENCHANT_SCROLL'],bless:['blessScrolls','CHEST_BLESS_SCROLL'],teleport:['teleportScrolls','CHEST_TELEPORT_SCROLL'],scare:['scareScrolls','CHEST_SCARE_SCROLL']}[it.kind]||['revealScrolls','CHEST_REVEAL_SCROLL'];
@@ -11030,7 +11757,8 @@ function tryMove(dx,dy){
   if(cell.abyss&&cell.t===T.WALL){msg('🌉 El foso se abre a tus pies: no hay dónde pisar. Aferrate a la cuerda y seguí por los tablones.');return;}
   const plankHidden=cell.plank==='rot'&&!cell.plankRev; // el tablón podrido oculto SÍ se pisa (y cede)
   if(!plankHidden&&!doorHasEnemy&&tileBlocked(cell,fl)){
-    if(cell.plank==='gap')msg('🌉 Ahí se rompió un tablón: sólo queda un hueco negro.');
+    if(cell.water)msg('🌊 Agua helada y negra: ahí no se puede pisar.');
+    else if(cell.plank==='gap')msg('🌉 Ahí se rompió un tablón: sólo queda un hueco negro.');
     else if(cell.plank==='rot')msg('🌉 Ese tablón está podrido. No aguantaría tu peso.');
     return;
   }
@@ -11065,7 +11793,7 @@ function tryMove(dx,dy){
   // MISMA dirección, en el mismo turno. Solo si la segunda celda está libre de verdad (sin
   // pared, sin puerta cerrada, sin otro enemigo) — si hay un enemigo ahí, no se dispara un
   // segundo ataque automático, el jugador simplemente se queda en el primer paso.
-  if(pl.cls==='barbaro'&&pl.verdaderaFormaTurnos>0){
+  if(pl.cls==='barbaro'&&pl.verdaderaFormaTurnos>0&&!cell.pond){
     const nx2=pl.x+dx,ny2=pl.y+dy;
     const cell2=fl.cells[ny2]?.[nx2];
     const libre2=nx2>=0&&nx2<curW()&&ny2>=0&&ny2<curH()&&cell2&&
@@ -11073,7 +11801,8 @@ function tryMove(dx,dy){
       !fl.enemies.some(e=>e.alive&&e.x===nx2&&e.y===ny2);
     if(libre2){pl.x=nx2;pl.y=ny2;}
   }
-  checkTile();updateFOV();checkSecretTell();checkFountainAdjacency();mareaWade();endTurn();
+  { const _pc=fl.cells[pl.y]?.[pl.x]; if(_pc&&_pc.pond&&!_pc.water)pondSlide(dx,dy); } // Estanque helado: el hielo te hace deslizar
+  checkTile();updateFOV();checkSecretTell();checkFountainAdjacency();mareaWade();pondHint();endTurn();
 }
 // Tell de Puertas Secretas: al entrar (por primera vez desde otra sala) a una sala que
 // tiene un secreto en sus paredes, un mensaje de ambiente — no dice DÓNDE, solo que hay algo.
@@ -11195,6 +11924,8 @@ function heroThoughts(){
 function endTurn(){
   if(gs!==GS.PLAYING)return;
   heroThoughts();
+  applyZoneBuff(floors[cur],cur);
+  codiceTick();
   if(pl)pl.turnsPlayed=(pl.turnsPlayed||0)+1; // turnos jugados: se guarda en el registro del Salón de la Fama
   sweepKeyCarriers();
   // Sentencia (Clérigo, Juicio, nivel 18): si el jugador decide moverse (u otra acción)
@@ -11224,6 +11955,7 @@ function endTurn(){
   mirrorTick(); // Etapa 3e: el Espejo de escarcha estalla al vencer a tu Reflejo
   soulTick(); // Etapa 3f: el Espejo de las almas se apaga al vencer a los Ecos
   mareaTick(); // Marea creciente: sube el agua, anguilas, ahogo
+  ventiscaAviso(); // aviso en la escalera del piso anterior a una ventisca
   tickBuffs(); // Etapa 3a: efectos temporales de eventos (se congelan con Fractura del Presente porque ese bloque retorna antes)
   // Anti-acumulación de oro: aviso solo cuando la penalización SUBE un escalón (no cada
   // turno) — igual que cualquier otro cambio de estado del juego, se informa una vez.
@@ -11344,7 +12076,7 @@ function endTurn(){
   if(pl.curseTurns>0){
     pl.curseTurns--;
     const cdmg=pl.godMode?0:2+rnd(3);
-    dealDamageToPlayer(cdmg,{flashMs:250,flashColor:'#a0e8c0',lockRegen:true,
+    dealDamageToPlayer(cdmg,{flashMs:250,noPond:true,flashColor:'#a0e8c0',lockRegen:true,
       floatColor:'#a0e8c0',message:d=>TEXTS.MUMMY_CURSE_TICK(d),
       deathCause:'Consumido por la Maldición de una Momia Helada'});
   }
@@ -11356,7 +12088,7 @@ function endTurn(){
   // Sanguijuela Gigante adherida: drena HP actual cada turno mientras siga viva y pegada.
   if(pl.leechedBy&&pl.leechedBy.alive){
     const ldmg=pl.godMode?0:1+rnd(3);
-    dealDamageToPlayer(ldmg,{flashMs:200,flashColor:'#608040',lockRegen:true,
+    dealDamageToPlayer(ldmg,{flashMs:200,noPond:true,flashColor:'#608040',lockRegen:true,
       floatColor:'#a0c060',message:d=>TEXTS.LEECH_DRAIN(d),
       deathCause:'Drenado por una Sanguijuela Gigante'});
   }else if(pl.leechedBy){
@@ -11590,6 +12322,7 @@ function endTurn(){
   }
   spendHunger(hungerExtra); // -1 normal + el costo extra de curar (solo si el anillo curó), en un solo chequeo de umbrales
   tickEnemies(floors[cur]);
+  pondCheck(); // Estanque helado: pelear sobre el hielo lo rompe
   if(pl.regenLock>0)pl.regenLock--; // al final: ver BUG FIX arriba
 }
 // R-004: el turno de los enemigos, extraído de endTurn(). endTurn queda como
@@ -11645,7 +12378,7 @@ function fireRangedAtPlayer(e,E){
     msg(TEXTS.CORROSION_APPLIED(E));
   }
 }
-function tickEnemies(fl){try{return tickEnemiesInner(fl);}finally{_tbFlyer=false;_doorPass=false;}}
+function tickEnemies(fl){_tbEnemy=true;try{return tickEnemiesInner(fl);}finally{_tbFlyer=false;_doorPass=false;_tbEnemy=false;}}
 function tickEnemiesInner(fl){
   fl.enemies.forEach(en=>{if(en.webCd>0)en.webCd--;});
   // Posiciones al INICIO del turno — para detectar si cada enemigo se movió, sin tocar la
@@ -11768,7 +12501,7 @@ function tickEnemiesInner(fl){
     // Elemental de Fuego Mayor: aura de quemadura — si el jugador está adyacente, un
     // chispazo de daño cada turno además de su golpe normal (no reemplaza el melee/ranged).
     if(E.burnAura&&dist2(e,pl)===1&&Math.random()<0.5){
-      const bdmg=pl.godMode?0:2+rnd(3);
+      const bdmg=pl.godMode?0:zoneDmg(e,2+rnd(3));
       dealDamageToPlayer(bdmg,{flashMs:200,flashColor:'#ff7830',lockRegen:true,
         floatColor:'#ffa050',message:d=>TEXTS.FIRE_AURA(d),
         deathCause:`Calcinado por el aura de un Elemental de Fuego Mayor en Piso ${pl.floor}`});
@@ -11873,7 +12606,7 @@ function tickEnemiesInner(fl){
         pl[stat]=Math.max(1,pl[stat]-1);
         msg(TEXTS.TYRANT_RAY_DRAIN(stat.toUpperCase()));
       }else{
-        const dmg=pl.godMode?0:6+rnd(8);
+        const dmg=pl.godMode?0:zoneDmg(e,6+rnd(8));
         dealDamageToPlayer(dmg,{flashMs:350,flashColor:'#a060e0',lockRegen:true,
           floatColor:'#c080ff',message:d=>TEXTS.TYRANT_RAY_DAMAGE(d),
           deathCause:`Calcinado por un rayo del Tirano de la Mirada en Piso ${pl.floor}`});
@@ -11889,7 +12622,7 @@ function tickEnemiesInner(fl){
     if(E.breathes&&dd>=2&&dd<=E.r){
       const chance=enraged?0.55:0.3;
       if(Math.random()<chance){
-        const dmg=pl.godMode?0:(enraged?18+rnd(14):10+rnd(10)); // godMode antes de rnd(), misma secuencia de dados
+        const dmg=pl.godMode?0:zoneDmg(e,enraged?18+rnd(14):10+rnd(10)); // godMode antes de rnd(), misma secuencia de dados
         const finalDmg=hasRingScales()&&dmg>0?Math.ceil(dmg/2):dmg;
         if(hasRingScales()&&dmg>0)msg(TEXTS.RING_SCALES_BREATH);
         dealDamageToPlayer(finalDmg,{flashMs:500,flashColor:'#ff8000',lockRegen:true,
@@ -12819,6 +13552,7 @@ function showInventory(){
     scrollRow('Teletransporte',pl.teleportScrolls||0,'readTeleportScroll','🌀','teleport'),
     scrollRow('Espanto',pl.scareScrolls||0,'readScareScroll','😱','scare'),
   ].join('');
+  if(pl.crelic)h+=`<div class="inv-sec">Reliquia</div><div class="inv-row"><span class="inv-nm" style="color:#e8c060">🔶 ${pl.crelic.n}</span><span class="inv-tag">${RELIC_BONUS[pl.crelic.zone].short}</span></div><div style="font-size:9.5px;font-style:italic;color:#a8884c;padding:0 0 3px 22px;line-height:1.35;">${RELIC_BONUS[pl.crelic.zone].desc} Un Duende o una Ninfa puede robártela. Se entrega a quien te la pidió, en el piso ${pl.crelic.cf+1}.</div>`;
   if(scrollsHtml)h+=`<div class="inv-sec">Pergaminos</div>${scrollsHtml}`;
   if(pl.wands.length){
     h+=`<div class="inv-sec">Varitas</div>`;
@@ -13408,6 +14142,7 @@ function shopStock(){
     const price=pl.shopAmmoOffer==='flechas'?60:35;
     stock.push({id:'ammo',n:`🎒 15 ${pl.shopAmmoOffer}`,price,desc:'Pack de munición — reponer duele.'});
   }
+  stock.forEach(x=>{x.price=relicPrice(x.price);});
   return stock;
 }
 function showShop(){
@@ -13551,6 +14286,7 @@ function showSurfaceShop(kind){
       const wd=WANDS.find(w=>w.key===pl.emporioWandOffer);
       stock.push({id:'wand',n:`✨ ${wd.n}`,price:150,desc:'3-6 cargas. Se revela al comprarla (sale identificada).'});
     }
+    stock.forEach(x=>{x.price=relicPrice(x.price);});
     html+=`<div class="best-section">Comprar</div>`;
     html+=stock.map(it=>{
       const canAfford=pl.gold>=it.price;
@@ -13962,6 +14698,7 @@ function mapIcon(k,x,y,s,o){
       CX.fillRect(-s*.05,r*.15,s*.1,r*.5);CX.strokeRect(-s*.05,r*.15,s*.1,r*.5);CX.fillRect(-r*.5,r*.7,s*.5,s*.1);CX.strokeRect(-r*.5,r*.7,s*.5,s*.1);break;}
     case 'orb':{const g=CX.createRadialGradient(-r*.3,-r*.3,0,0,0,r);g.addColorStop(0,'#f0c8ff');g.addColorStop(1,'#8a30c8');CX.fillStyle=g;CX.beginPath();CX.arc(0,0,r*.9,0,7);CX.fill();CX.stroke();break;}
     case 'merch':{CX.fillStyle='#e49a2a';CX.beginPath();CX.arc(0,0,r*.9,0,7);CX.fill();CX.stroke();CX.fillStyle=ink;CX.font=`bold ${Math.round(s*.7)}px Cinzel,serif`;CX.textAlign='center';CX.textBaseline='middle';CX.fillText('M',0,s*.04);break;}
+    case 'quest':{CX.fillStyle='#e8b830';CX.beginPath();CX.moveTo(0,-r);CX.lineTo(r,0);CX.lineTo(0,r);CX.lineTo(-r,0);CX.closePath();CX.fill();CX.stroke();CX.fillStyle='#3a2408';CX.font=`bold ${Math.round(s*.72)}px Cinzel,serif`;CX.textAlign='center';CX.textBaseline='middle';CX.fillText('?',0,s*.04);break;}
     case 'event':{CX.fillStyle='#d8402c';CX.beginPath();CX.moveTo(0,-r);CX.lineTo(r,0);CX.lineTo(0,r);CX.lineTo(-r,0);CX.closePath();CX.fill();CX.stroke();CX.fillStyle='#fff3d8';CX.font=`bold ${Math.round(s*.7)}px Cinzel,serif`;CX.textAlign='center';CX.textBaseline='middle';CX.fillText('!',0,s*.04);break;}
     case 'fountain':{const dry=o.used;CX.fillStyle=dry?'#a8a090':'#58bce8';CX.beginPath();CX.arc(0,0,r*.9,0,7);CX.fill();CX.stroke();CX.strokeStyle='rgba(255,255,255,.85)';CX.lineWidth=Math.max(1,s*.08);CX.beginPath();CX.arc(0,0,r*.45,.2,Math.PI-.2);CX.stroke();break;}
     case 'forge':{box('#5a3a28');CX.fillStyle='#ff9a3c';CX.beginPath();CX.moveTo(0,-r*.7);CX.quadraticCurveTo(r*.7,0,r*.2,r*.6);CX.lineTo(-r*.3,r*.6);CX.quadraticCurveTo(-r*.7,0,0,-r*.7);CX.fill();break;}
@@ -14080,6 +14817,7 @@ function drawMinimap(){
       if(c.plank==='gap')base='#14101c';else if(c.plank==='rot'&&c.plankRev)base='#b8714a';else if(c.plank)base='#b98a4c';
       CX.fillStyle=base;CX.fillRect(px0,py0,cell+.5,cell+.5);
       if(fl.flood&&fl.flood.on&&isFlooded(fl,x,y)){CX.fillStyle='rgba(60,140,190,.6)';CX.fillRect(px0,py0,cell+.5,cell+.5);}
+      if(c.pond){CX.fillStyle=c.thin&&c.exp&&c.vis?'rgba(70,110,165,.65)':'rgba(150,210,240,.6)';CX.fillRect(px0,py0,cell+.5,cell+.5);}else if(c.water){CX.fillStyle='rgba(20,70,110,.7)';CX.fillRect(px0,py0,cell+.5,cell+.5);}
       if(cell>=7){CX.strokeStyle='rgba(90,65,35,.20)';CX.lineWidth=.6;CX.strokeRect(px0+.3,py0+.3,cell-.6,cell-.6);}
       if(c.plank&&c.plank!=='gap'&&cell>=6){CX.strokeStyle='rgba(60,35,10,.55)';CX.lineWidth=.8;CX.beginPath();for(let i=1;i<3;i++){CX.moveTo(px0,py0+cell*i/3);CX.lineTo(px0+cell,py0+cell*i/3);}CX.stroke();}
       if(c.web&&cell>=6){CX.strokeStyle='rgba(60,60,60,.45)';CX.lineWidth=.7;CX.beginPath();CX.moveTo(px0,py0);CX.lineTo(px0+cell,py0+cell);CX.moveTo(px0+cell,py0);CX.lineTo(px0,py0+cell);CX.stroke();}
@@ -14114,7 +14852,10 @@ function drawMinimap(){
         case T.SECRET:if(c.revealed){CX.fillStyle='#8a7a5a';CX.fillRect(px0+cell*.2,py0+cell*.2,cell*.6,cell*.6);}else if(c.knownSecret){icons.push({k:'secret',x:cx,y:cy,s});addK('secret','Pasaje secreto');}break;
       }
     }
-    (fl.events||[]).forEach(ev=>{if(ev.used||!at(ev.x,ev.y)||!at(ev.x,ev.y).exp)return;icons.push({k:'event',x:ox+ev.x*cell+cell/2,y:oy+ev.y*cell+cell/2,s:Math.max(10,cell*1.3)});addK('event','Evento');});
+    floors.forEach((f2,i2)=>{if(f2!==fl)return;floors.forEach(f3=>(f3.events||[]).forEach(e3=>{const m=e3.id==='cadaver'&&e3.mission;if(m&&m.state==='open'&&!m.got&&m.rf===i2){icons.push({k:'quest',x:ox+m.room.cx*cell+cell/2,y:oy+m.room.cy*cell+cell/2,s:Math.max(12,cell*1.6)});addK('quest','Reliquia (sala)');}}));});
+    fl.items.forEach(it=>{if(it.type==='relicq'&&it.stolen){icons.push({k:'quest',x:ox+it.x*cell+cell/2,y:oy+it.y*cell+cell/2,s:Math.max(12,cell*1.6)});addK('quest','Reliquia robada');}});
+    (fl.events||[]).forEach(ev=>{if(ev.id==='circulo'){if(!ev.known)return;const m=fl.events.find(e=>e.id==='circulo'&&e.pair===ev.pair&&e!==ev);if(m&&(m.y>ev.y||(m.y===ev.y&&m.x>ev.x))){CX.save();CX.strokeStyle='rgba(110,170,255,.55)';CX.setLineDash([3,3]);CX.lineWidth=1;CX.beginPath();CX.moveTo(ox+ev.x*cell+cell/2,oy+ev.y*cell+cell/2);CX.lineTo(ox+m.x*cell+cell/2,oy+m.y*cell+cell/2);CX.stroke();CX.restore();}}
+      if(ev.used||!at(ev.x,ev.y)||!at(ev.x,ev.y).exp)return;icons.push({k:'event',x:ox+ev.x*cell+cell/2,y:oy+ev.y*cell+cell/2,s:Math.max(10,cell*1.3)});addK('event','Evento');});
     (fl.events||[]).forEach(ev=>{if(ev.id!=='marea'||!ev.used)return;(ev.chests||[]).forEach(ch=>{const cc=at(ch.x,ch.y);if(cc&&cc.evChest){icons.push({k:'event',x:ox+ch.x*cell+cell/2,y:oy+ch.y*cell+cell/2,s:Math.max(10,cell*1.3)});}});});
   }
   // iconos (siempre por encima del terreno)
@@ -14313,6 +15054,7 @@ function draw(){
   }else{
     const _c=camXY();for(let r=_c.cy;r<_c.cy+VH;r++)drawPropsRow(r,_c.cx,_c.cy);
     drawEnemies();drawPl();
+    if(floors[cur]&&floors[cur].ventisca){const _c2=camXY();drawColdFx(floors[cur],_c2.cx,_c2.cy);} // aliento helado y nieve sobre las cabezas
   }
   if(VIEW3D){drawAmbientFx(0,_torches3d);if(cur===SURFACE)drawForestLight(_torches3d);else drawLighting(_torches3d);drawAmbientFx(1,_torches3d);} // niebla/nieve (bajo la oscuridad) → luz → partículas que brillan (encima)
   drawVFX();
@@ -14320,6 +15062,7 @@ function draw(){
   drawSpeech();
   CX.restore();
   if(hasBuff('halluc')){const hp=0.5+0.5*Math.sin(animT*1.7);CX.fillStyle=`rgba(255,70,120,${0.05+0.05*hp})`;CX.fillRect(0,0,PX,CH);} // Hongo rojo: tinte pulsante
+  if(floors[cur]&&floors[cur].ventisca)drawBlizzard(VIEW3D?_torches3d:null); // Ventisca: nieve, rachas y escarcha en pantalla
   if(FRAME_ON)drawFrameMap(VIEW3D?_torches3d:null);
   drawPanel();
   drawTemporalTint();
@@ -20110,6 +20853,8 @@ function drawGoldPile(sx,sy,it){
 function drawItems(){
   const fl=floors[cur],{cx:camX,cy:camY}=camXY();
   if(fl.flood&&fl.flood.on)drawFloodWater(fl,camX,camY);
+  if(fl.ventisca)drawSnowDrifts(fl,camX,camY); // ventisca: nieve acumulada en el piso
+  if((fl.events||[]).some(e=>e.id==='estanque'))drawPond(fl,camX,camY); // estanque helado: hielo, grietas y agua
   // Trampas reveladas (activadas alguna vez)
   (fl.traps||[]).forEach(t=>{
     if(!t.revealed&&!t.devSpawned)return; // dev: las trampas de prueba se ven aunque estén "ocultas"
@@ -20130,12 +20875,14 @@ function drawItems(){
   // Eventos de piso (Etapa 3a): marcador con ícono; atenuado si ya se usó o si no está a la vista.
   (fl.events||[]).forEach(ev=>{
     if(ev.chestEvent)return; // los cofres ya se ven solos
-    if(ev.id==='almas'||ev.id==='espejoE'||ev.id==='puente')return; // los espejos y el puente se dibujan solos
+    if(ev.id==='almas'||ev.id==='espejoE'||ev.id==='puente'||ev.id==='estanque')return; // los espejos, el puente y el estanque se dibujan solos
     const vx=ev.x-camX,vy=ev.y-camY,c=fl.cells[ev.y]?.[ev.x];
     if(vx<0||vx>=VW||vy<0||vy>=VH||!c||!c.exp)return;
     const sx=vx*TL+TL/2,sy=vy*TL+TL/2,d=EVENT_DEFS[ev.id];
     if(ev.id==='hongos'){drawShroom(sx,sy,ev,c.vis);return;}
     if(ev.id==='marea'){drawFloodGate(sx,sy,ev,c.vis);return;}
+    if(ev.id==='circulo'){drawCirculoRunico(sx,sy,ev,c.vis);return;}
+    if(ev.id==='cadaver'){drawSurvivor(sx,sy,ev,c.vis);return;}
     const a=ev.used?0.35:(c.vis?1:0.55);
     CX.save();CX.globalAlpha=a;
     if(!ev.used){const pu=0.6+0.4*Math.sin(animT*3);const g=CX.createRadialGradient(sx,sy,0,sx,sy,TL*0.75);g.addColorStop(0,`rgba(200,60,50,${0.35*pu})`);g.addColorStop(1,'transparent');CX.fillStyle=g;CX.beginPath();CX.arc(sx,sy,TL*0.75,0,Math.PI*2);CX.fill();}
@@ -20153,6 +20900,7 @@ function drawItems(){
     if(vx<0||vx>=VW||vy<0||vy>=VH||!fl.cells[it.y]?.[it.x]?.vis)return;
     const sx=vx*TL+TL/2,sy=vy*TL+TL/2;
     if(it.type==='key'){drawKeyItem(sx,sy,it.zone||0);return;}
+    if(it.type==='relicq'){drawRelicItem(sx,sy,it);return;}
     if(it.type==='sealpiece'){
       const z=it.zone||0,pu=0.6+0.4*Math.sin(animT*3),bob=Math.sin(animT*2)*1.2;
       const AUR=['rgba(190,200,215,','rgba(255,170,40,','rgba(140,225,255,','rgba(255,110,30,','rgba(200,110,255,'][z];
@@ -24624,6 +25372,7 @@ function drawPanelRaw(){
     const chips=[];
     if(pl.hasOrb)chips.push(['🔮 ¡HUÍ A LA SUPERFICIE!','#c080ff',.5+.5*Math.sin(T*4)]);
     {const ff=floors[cur]&&floors[cur].flood;if(ff&&ff.on){const pc=Math.min(100,Math.floor(ff.t/ff.total*100));if(ff.t>=ff.total&&isFlooded(floors[cur],pl.x,pl.y))chips.push(['🌊 ¡AHOGÁNDOTE!','#ff5050',.5+.5*Math.sin(T*6)]);else chips.push([`🌊 Marea ${pc}%`,pc>=75?'#e08060':'#5cb8e0']);}}
+    {const cm=cadaverMission();if(pl.crelic)chips.push([`🔶 ${pl.crelic.n}: ${RELIC_BONUS[pl.crelic.zone].short}`,'#e8c060']);if(cm&&cm.m.state==='open'&&!cm.m.got)chips.push([`📜 ${cm.m.relic}: piso ${cm.m.rf+1}`,'#e8c060']);else if(cm&&cm.m.state==='open'&&pl.crelic&&pl.crelic.cf===cm.fi)chips.push([`📜 Entregá la reliquia: piso ${cm.fi+1}`,'#e8c060',(.6+.4*Math.sin(T*3))]);}
     if(pl.paralyzed>0)chips.push([`👁 Paralizado (${pl.paralyzed})`,'#a060e0']);
     if(pl.frozen>0)chips.push([`❄ Congelado (${pl.frozen})`,'#60c0e0']);
     if((pl.silenciado||0)>0)chips.push([`🔇 Silenciado (${pl.silenciado})`,'#c080ff']);
