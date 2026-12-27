@@ -1694,7 +1694,7 @@ function itemEnchantBorder(item){return item.mod>0?'1px solid #30d0d0':null;}
 // estar malditos (regla 15 del Director); la maldición es una capa que solo
 // se monta sobre un ítem ya mágico (roll 10% condicional en finalizeLoot).
 function isMagical(item){
-  return (item.mod||0)>0||!!item.regenAmt||!!item.con||!!item.mpPerLevel||item.rarity==='epic'||item.rarity==='rare'
+  return (item.mod||0)>0||!!item.regenAmt||!!item.con||!!item.mpPerLevel||item.rarity==='epic'||item.rarity==='rare'||item.rarity==='legendary'
     ||!!item.lightStep||!!item.ironStomach||!!item.steadyGaze||!!item.scales // anillos nuevos (spec Pergaminos y Anillos v1.1)
     ||!!item.magicDmgBonus||!!item.spellDiscount; // Bastón de Poder / Crepúsculo (spec Varitas y Bastones v1.4)
 }
@@ -1702,6 +1702,13 @@ function isMagical(item){
 // El mercado NO la usa con curseAllowed: sus ítems van pre-identificados y
 // jamás malditos (finalizeShopItem). Regla D&D: la identificación revela la
 // propiedad beneficiosa, JAMÁS la maldición — cursed queda oculto hasta equipar.
+// Elige un ítem de una tabla de equipo como el resto del juego (índices 1..maxTier), pero los que tienen
+// fromFloor ignoran el índice y salen desde ese piso, y los que tienen dropChance se aceptan solo con esa probabilidad.
+function pickGear(t,maxTier,floorNum){
+  const cand=[];for(let i=1;i<t.length;i++){const it=t[i];if(it.fromFloor?floorNum>=it.fromFloor:i<=maxTier)cand.push(it);}
+  for(let k=0;k<20;k++){const it=cand[rnd(cand.length)];if(!it.dropChance||Math.random()<it.dropChance)return it;}
+  return cand[0];
+}
 function finalizeLoot(item){
   if(isMagical(item)){
     item.identified=false;
@@ -1849,7 +1856,11 @@ const BOOTS=[
 ];
 const JEWELRY=[
   {n:'Sin joyería',atk:0,def:0,tier:0},{n:'Anillo de Fuerza',atk:2,def:0,tier:1},
-  {n:'Anillo de Protección',atk:0,def:2,tier:1},{n:'Anillo de Sostener Fuerza',atk:0,def:1,tier:1},
+  {n:'Anillo de Protección',atk:0,def:2,tier:1},
+  // Sostener Fuerza: raro, cae desde el piso 5 (fromFloor ignora el índice de la tabla: ahí aparece la Cascabel).
+  // 50% de bloquear cada drenaje de FUE (Cascabel, Espectro, Momia Helada, rayo de Xanthir). Al ser raro es mágico:
+  // cae sin identificar (nombre oculto 'Anillo ✨') y con 10% de maldición, como el resto de los raros.
+  {n:'Anillo de Sostener Fuerza',atk:0,def:1,tier:2,rarity:'rare',baseNoun:'Anillo',fromFloor:5,desc:'50% de bloquear cada drenaje de Fuerza (Cascabel, Espectro, Momia Helada, rayo de Xanthir).'},
   {n:'Amuleto Arcano',atk:2,def:2,tier:2},
   {n:'Anillo del Vacío',atk:3,def:1,tier:3},{n:'Amuleto de Yendor',atk:3,def:3,tier:4},
   // El ítem de joyería más raro — al ser el último índice de la tabla, el sistema de maxTier
@@ -1860,7 +1871,10 @@ const JEWELRY=[
   // +10 CON: sube el HP futuro por nivel (la regeneración pasiva ya no depende de la CON,
   // ver effRegenAmt/Anillo de Regeneración más abajo). Queda muy por debajo del techo de
   // +10/nivel que ya protege la fórmula de HP incluso si se stackea más CON.
-  {n:'Amuleto de Vitalidad',atk:0,def:0,con:10,tier:6,rarity:'epic',baseNoun:'Amuleto'}
+  {n:'Amuleto de Vitalidad',atk:0,def:0,con:10,tier:6,rarity:'epic',baseNoun:'Amuleto'},
+  // Versión definitiva del Sostener Fuerza: bloquea el 100% del drenaje de FUE. Épico, desde el piso 25 y con 50% de aceptación
+  // extra en la tirada (dropChance) → ~la mitad de probable que los demás de su tabla.
+  {n:'Anillo del Vigor Eterno',atk:1,def:1,tier:6,rarity:'epic',baseNoun:'Anillo',fromFloor:25,dropChance:0.5,desc:'Tu Fuerza es inmune a todo drenaje (Cascabel, Espectro, Momia Helada, rayo de Xanthir).'}
 ];
 // Definición genérica de los 7 slots de equipo
 // Armas a distancia (spec v2.1) — comunes, identificación nivel 1 (como una espada: mod y
@@ -2046,7 +2060,7 @@ const ET={
   kobold:  {n:'Kobold',      hp:13, str:4, dex:12,xp:10, g:3,  r:5, undead:false},
   goblin:  {n:'Goblin',      hp:19, str:6, dex:10,xp:18, g:6,  r:5, undead:false},
   esqueleto:{n:'Esqueleto',  hp:25, str:7, dex:8, xp:22, g:5,  r:5, undead:true},
-  cascabel:{n:'Serpiente de Cascabel',hp:23,str:6,dex:11,xp:24,g:4, r:5, undead:false, drainStr:true},
+  cascabel:{n:'Serpiente de Cascabel',hp:23,str:6,dex:11,xp:24,g:4, r:5, undead:false, drainStr:0.40},
   hobgoblin:{n:'Hobgoblin',  hp:27, str:9, dex:9, xp:32, g:10, r:6, undead:false},
   zombi:   {n:'Zombi',       hp:30, str:9, dex:6, xp:30, g:8,  r:5, undead:true},
   gnoll:   {n:'Gnoll',       hp:40, str:11,dex:8, xp:45, g:14, r:6, undead:false},
@@ -2055,7 +2069,7 @@ const ET={
   direwolf:{n:'Direwolf',    hp:38, str:11,dex:14,xp:40, g:10, r:6, undead:false,
     bleedChance:0.30,bleedDmg:4,bleedTurns:4}, // caza en manada junto a los Orcos — Ciénagas 7-11
   aquator: {n:'Aquator',     hp:42, str:0, dex:9, xp:50, g:5,  r:5, undead:false, rustArmor:true},
-  espectro:{ghostly:true,flies:true,n:'Espectro',    hp:38, str:11,dex:14,xp:65, g:20, r:7, undead:true},
+  espectro:{ghostly:true,flies:true,n:'Espectro',    hp:38, str:11,dex:14,xp:65, g:20, r:7, undead:true, drainStr:0.50},
   ojo:     {flies:true,n:'Ojo Flotante',hp:40, str:0, dex:4, xp:40, g:2,  r:3, undead:false, paralyzeOnHit:true},
   hielo:   {n:'Monstruo de Hielo',hp:45,str:8,dex:5,xp:55, g:10, r:5, undead:false, freeze:true},
   ogro:    {n:'Ogro',        hp:68, str:17,dex:7, xp:90, g:35, r:7, undead:false,hugeSize:true},
@@ -2099,7 +2113,7 @@ const ET={
   ahogado:{n:'Ahogado',hp:40,str:11,dex:7,xp:36,g:10,r:5,undead:true,explodeOnDeath:true},
   bullywug:{n:'Bullywug Brujo',hp:38,str:8,dex:11,xp:34,g:9,r:6,undead:false,ranged:true,rangedRange:5,rangedChance:0.45,rangedDmg:()=>4+rnd(5),rangedCol:'#68a848'},
   hidra_pantano:{n:'Hidra de Pantano',hp:55,str:13,dex:6,xp:48,g:16,r:5,undead:false,regenThreshold:true,hugeSize:true},
-  momia_helada:{n:'Momia Helada',hp:50,str:12,dex:6,xp:46,g:14,r:5,undead:true,curseOnHit:true},
+  momia_helada:{n:'Momia Helada',hp:50,str:12,dex:6,xp:46,g:14,r:5,undead:true,curseOnHit:true,drainStr:0.60},
   arana_viuda:{n:'Araña Viuda de las Profundidades',hp:55,str:13,dex:13,xp:55,g:18,r:6,undead:false,
     ranged:true,rangedRange:5,rangedChance:1,rangedDmg:()=>0,rangedWeb:true,webChance:0.50,webCd:2,rangedCol:'#a8c8d8',
     poisonChance:0.40,poisonPct:0.10,poisonTurns:3}, // evolución del Arácnido — Catacumbas 15-18, veneno más concentrado (10% vs 8%)
@@ -2159,8 +2173,8 @@ const FPOOL=[
   ['ratag','ratag','emu'],['ratag','emu','kobold'],['kobold','goblin','emu'],
   ['goblin','esqueleto','aracnido'],['esqueleto','cascabel','zombi'],
   ['hobgoblin','trasgo_chaman','troglodita'],
-  ['sapo_gigante','sapo_gigante','grick'],['grick','gnoll','duende'],
-  ['duende','orco','aquator','direwolf'],['aquator','sanguijuela','lagarto_hombre','direwolf'],
+  ['sapo_gigante','sapo_gigante','grick','cascabel'],['grick','gnoll','duende','cascabel'],
+  ['duende','orco','aquator','direwolf','cascabel'],['aquator','sanguijuela','lagarto_hombre','direwolf','cascabel'],
   ['lagarto_hombre','ahogado','bullywug','direwolf'],['ahogado','bullywug','hidra_pantano'],
   ['ojo','hielo','espectro','oso_polar'],['hielo','espectro','ogro','oso_polar'],
   ['ogro','centauro','ninfa','arana_viuda','oso_polar'],['ninfa','momia_helada','vampiro','arana_viuda','oso_polar'],
@@ -2184,7 +2198,7 @@ const BESTIARY_INFO={
   kobold:{range:'Pisos 1–4',threat:1,flavor:'Astuto y cobarde. Ataca en grupo, huye solo.'},
   goblin:{range:'Pisos 1–5',threat:1,flavor:'Carroñero organizado. Donde hay uno, hay una guarida cerca.'},
   esqueleto:{range:'Pisos 3–6',threat:2,flavor:'Hueso animado por voluntad ajena. Ignora el miedo.'},
-  cascabel:{range:'Pisos 4–7',threat:2,flavor:'Su mordida drena la fuerza del brazo que empuña el arma.'},
+  cascabel:{range:'Piso 5 y pisos 7–10',threat:2,flavor:'Su mordida drena la fuerza del brazo que empuña el arma.'},
   hobgoblin:{range:'Pisos 4–7',threat:2,flavor:'El goblin que aprendió disciplina militar.'},
   zombi:{range:'Pisos 4–8',threat:2,flavor:'Lento, pero jamás se detiene.'},
   gnoll:{range:'Pisos 6–9',threat:2,flavor:'Caza en manada, con risas que no son de humor.'},
@@ -2192,7 +2206,7 @@ const BESTIARY_INFO={
   orco:{range:'Pisos 7–11',threat:3,flavor:'Fuerza bruta sin sutileza. El pilar de cualquier horda.'},
   direwolf:{range:'Pisos 7–11',threat:3,flavor:'Caza junto a los orcos, con colmillos que no sueltan la presa.'},
   aquator:{range:'Pisos 9–13',threat:3,flavor:'No hiere la carne — disuelve el metal que la protege.'},
-  espectro:{range:'Pisos 9–14',threat:3,flavor:'Una sombra con memoria de haber sido humano.'},
+  espectro:{range:'Pisos 13–14',threat:3,flavor:'Una sombra con memoria de haber sido humano. Su toque helado puede drenar tu fuerza.'},
   ojo:{range:'Pisos 10–14',threat:3,flavor:'Inmóvil y silencioso. Su mirada paraliza a quien lo toca.'},
   hielo:{range:'Pisos 10–15',threat:3,flavor:'El frío que exhala congela los músculos, no la piel.'},
   ogro:{range:'Pisos 11–15',threat:3,flavor:'Piensa poco, golpea fuerte. Rara vez hace falta más.'},
@@ -2217,7 +2231,7 @@ const BESTIARY_INFO={
   ahogado:{range:'Pisos 10–12',threat:3,flavor:'Se ahogó hace mucho. Su cuerpo hinchado guarda un último regalo podrido.'},
   bullywug:{range:'Pisos 11–12',threat:2,flavor:'Croa un cántico antes de escupir légamo ardiente.'},
   hidra_pantano:{range:'Piso 12',threat:3,flavor:'Cada herida chica se cierra sola. Hay que pegarle de verdad, una sola vez.'},
-  momia_helada:{range:'Piso 16',threat:3,flavor:'Envuelta en vendas congeladas, susurra una maldición con cada golpe.'},
+  momia_helada:{range:'Piso 16',threat:3,flavor:'Envuelta en vendas congeladas, susurra una maldición con cada golpe y te seca la fuerza.'},
   arana_viuda:{range:'Pisos 15–18',threat:3,flavor:'El frío no la mata — la vuelve más lenta, y más paciente.'},
   yeti:{range:'Pisos 17–18',threat:3,flavor:'Su rugido congela el aliento antes que la piel.'},
   elemental_hielo:{range:'Piso 18',threat:3,flavor:'Un cuerpo de escarcha viva que dispara esquirlas cortantes.'},
@@ -2394,6 +2408,10 @@ const TEXTS={
   AQUATOR_CORRODE_FAIL:'💧 El Aquator intenta oxidar tu armadura, pero ya no tiene nada que corroer.',
   RATTLER_DRAIN_BLOCKED:'🐍 La Serpiente intenta drenar tu Fuerza, pero tu anillo te protege.',
   RATTLER_DRAIN:'🐍 ¡La Serpiente de Cascabel drena 1 de tu Fuerza!',
+  MUMMY_DRAIN:'🧟 ¡Las vendas de la Momia Helada te drenan 1 de Fuerza!',
+  MUMMY_DRAIN_BLOCKED:'🧟 La Momia Helada intenta drenar tu Fuerza, pero tu anillo te protege.',
+  SPECTER_DRAIN:'👻 ¡El toque helado del Espectro te drena 1 de Fuerza!',
+  SPECTER_DRAIN_BLOCKED:'👻 El Espectro intenta drenar tu Fuerza, pero tu anillo te protege.',
   FROZEN:'❄ ¡Quedás congelado!',
   MEDUSA_CONFUSE:'🐍 La mirada de Medusa te confunde!',
   HUNGER_MILD:'🍗 Tenés hambre. Buscá comida.',
@@ -2903,7 +2921,7 @@ function doorSkill(type,E,locked){
   return null;
 }
 function doorNoise(fl,x,y){
-  fl.enemies.forEach(o=>{if(o.alive&&o.asleep&&!o.hidden&&dist2(o,{x,y})<=DOOR_NOISE_RADIUS&&Math.random()<DOOR_NOISE_WAKE)o.asleep=false;});
+  fl.enemies.forEach(o=>{if(o.alive&&o.asleep&&!o.hidden&&dist2(o,{x,y})<=DOOR_NOISE_RADIUS&&Math.random()<DOOR_NOISE_WAKE*wakeMul())o.asleep=false;});
 }
 function enemyOpensDoor(e,E,fl,c,tx,ty,sk){
   const seen=!!c.vis;
@@ -3355,7 +3373,7 @@ function placePassageCache(cells,items,traps,enemies,p,fi){
       else if(k==='armor'){const a=finalizeLoot(maybeArcaneRobe({...ARMS[1+rnd(Math.min(Math.ceil(fi/3),ARMS.length-2))],mod:Math.random()<0.25?1:0},fi+1));loot.push({type:'armor',armor:a});}
       else{
         const t=({helmet:HELMS,gloves:GLOVES,shield:SHIELDS,boots:BOOTS,jewelry:JEWELRY})[k];
-        let picked={...t[1+rnd(Math.min(1+Math.floor(fi/3),t.length-1))],mod:Math.random()<0.2?1:0};
+        let picked={...pickGear(t,Math.min(1+Math.floor(fi/3),t.length-1),fi+1),mod:Math.random()<0.2?1:0};
         if(k==='jewelry')picked=maybeSpecialRing(picked,fi+1);
         loot.push({type:k,[k]:finalizeLoot(picked)});
       }
@@ -4067,7 +4085,7 @@ function genFloor(fi){
       const p=ft[rnd(ft.length)];
       if(cells[p.y][p.x].t===T.FLOOR&&!items.some(it=>it.x===p.x&&it.y===p.y)){
         const maxTier=Math.min(1+Math.floor(fi/3),es.table.length-1);
-        let picked={...es.table[1+rnd(maxTier)],mod:Math.random()<0.2?1:0};
+        let picked={...pickGear(es.table,maxTier,fi+1),mod:Math.random()<0.2?1:0};
         if(es.type==='jewelry')picked=maybeSpecialRing(picked,fi+1);
         const it=finalizeLoot(picked);
         items.push({x:p.x,y:p.y,type:es.type,[es.type]:it});
@@ -4461,6 +4479,7 @@ function placePlayer(fi,entry){
     if(sp.length){const q=sp[rnd(sp.length)];pl.x=q.x;pl.y=q.y;}
   }
   updateFOV();
+  pl.egidaReady=false;if(!pl.egidaSeen)pl.egidaSeen={};if(!pl.egidaSeen[fi]){pl.egidaSeen[fi]=true;pl.egidaReady=true;} // Égida del Primer Golpe: solo la PRIMERA llegada a cada piso
   pl.maxFloor=Math.max(pl.maxFloor||1,fi+1); // registro para el Excelsior Transporter
   // Clérigo — reset de contadores "por piso" (Plegaria Eficiente, Fe Compartida) y
   // Renacer del Alba (Comunión, nivel 12): al entrar a CUALQUIER piso nuevo (subir o
@@ -4507,7 +4526,7 @@ function updateFOV(){
   // (el Ojo Flotante pegado a la pared se ve al llegar a su lado).
   const playerRoom=fl.rooms?.find(r=>pl.x>=r.x&&pl.x<r.x+r.w&&pl.y>=r.y&&pl.y<r.y+r.h);
   const playerInDark=!!(playerRoom&&playerRoom.dark);
-  const R0=playerInDark?1:Math.max(1,FOV+(pl.level>4?1:0)+(pl.level>8?1:0)-(pl.runa==='ayuno'?1:0)); // Ojos hundidos (Runa de Ayuno): −1 casilla de visión
+  const R0=playerInDark?1:Math.max(1,FOV+(pl.level>4?1:0)+(pl.level>8?1:0)-(pl.runa==='ayuno'?1:0)+uqVal('visionBonus',0)); // Ojos hundidos (Runa de Ayuno): −1 casilla de visión
   const R=fl.ventisca?Math.min(R0,VENTISCA_FOV):R0; // Ventisca: visión máx. 3
   let peekedDarkRoom=null;
   for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){
@@ -4522,6 +4541,7 @@ function updateFOV(){
   }
   if(peekedDarkRoom&&!peekedDarkRoom.tellShown){peekedDarkRoom.tellShown=true;say(TEXTS.TELL_DARK_ROOM);}
   if(hasBuff('vision'))shroomVisionReveal(); // Hongo violeta: el piso actual queda al descubierto mientras dure
+  errantePassives(fl,playerRoom,playerInDark);
 }
 function los(x0,y0,x1,y1,cs){
   let dx=Math.abs(x1-x0),dy=Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1,e=dx-dy,cx=x0,cy=y0;
@@ -4572,8 +4592,8 @@ function floorTheme(){const z=currentZone();if(VIEW3D){const P=pal3d();return{wa
 // PLAYER
 //   destino conceptual: player/player.js — stats, nivel, hambre, muerte
 // ══════════════════════════════════════════════════════════════════
-function effAtk(){return SLOTS.reduce((s,sl)=>s+pl[sl.key].atk+(pl[sl.key].mod||0),0)+((pl.crelic&&pl.crelic.zone===3&&pl.weapon)?1:0);} // Planos de la Fragua: arma +1
-function effDef(){const b=SLOTS.reduce((s,sl)=>s+pl[sl.key].def+(pl[sl.key].mod||0),0)+((pl.crelic&&pl.crelic.zone===3&&pl.armor&&pl.armor.def>0)?1:0); // Planos de la Fragua: armadura +1
+function effAtk(){return SLOTS.reduce((s,sl)=>s+pl[sl.key].atk+(pl[sl.key].mod||0),0)+((pl.crelic&&pl.crelic.zone===3&&pl.weapon)?1:0)+avaroBonus();} // Planos de la Fragua: arma +1; Amuleto del Avaro
+function effDef(){const b=SLOTS.reduce((s,sl)=>s+pl[sl.key].def+(pl[sl.key].mod||0),0)+((pl.crelic&&pl.crelic.zone===3&&pl.armor&&pl.armor.def>0)?1:0)+avaroBonus(); // Planos de la Fragua: armadura +1; Amuleto del Avaro
   const m=buffMul('def');return m===1?b:Math.max(0,Math.round(b*m));} // m: bendición/maldición de eventos (Etapa 3)
 // ── RESTRICCIÓN DE EQUIPO DEL MAGO (estilo D&D) ────────────────────────
 // El Mago no entrena con armas marciales pesadas ni armadura metálica: solo Daga/Espada
@@ -4586,7 +4606,7 @@ function effCon(){return SLOTS.reduce((s,sl)=>s+(pl[sl.key].con||0),0);}
 function totalCon(){return pl.con+effCon();}
 // Anti-acumulación de oro: DEX efectiva en combate baja con el oro cargado (nunca la DEX
 // "de base" — no se muta pl.dex, solo se lee menos de ella al calcular daño y al mostrarla).
-function goldDexPenalty(){return Math.min(GOLD_DEX_PENALTY_CAP,Math.floor(pl.gold/GOLD_PER_DEX_PENALTY));}
+function goldDexPenalty(){const p=Math.min(GOLD_DEX_PENALTY_CAP,Math.floor(pl.gold/GOLD_PER_DEX_PENALTY));return uqHas('goldMaster')?Math.max(0,p-ERRANTE_AVARO_FORGIVE):p;} // Amuleto del Avaro perdona los primeros 4 puntos (1.400 de oro)
 function effDex(){return Math.max(0,pl.dex-goldDexPenalty());}
 // INT de equipo — mismo patrón que CON (ej. Túnica Arcana con campo `int`). totalInt() se usa
 // en TODAS las fórmulas de daño/curación/escudo que dependen de INT, para que el bonus de
@@ -4633,6 +4653,7 @@ function calcMaxHP(){ // versión pura (no toca pl.maxHp/pl.hp): sirve para prev
   // Densidad Arcana (Mago, Graviturgia, nivel 12): +12% de HP máxima, mismo patrón
   // retroactivo — resuelve el punto débil real de la clase (HP más baja de las 4).
   if((pl.abilitiesLearned||[]).includes('densidad_arcana'))newMaxHp=Math.floor(newMaxHp*1.12);
+  { const up=uqVal('hpPct',0); if(up)newMaxHp=Math.floor(newMaxHp*(1+up)); } // Coraza del Último Rey
   if(pl.runa==='vida')newMaxHp=Math.floor(newMaxHp*RUNA_VIDA_HP); // Runa de Vida (Altar de runas)
   return newMaxHp;
 }
@@ -4688,17 +4709,19 @@ const EVENT_DEFS={
   fuente:{n:'Fuente de los Deseos',ico:'⛲',impl:true}, fogata:{n:'Fogata abandonada',ico:'🔥',impl:true},
   cadaver:{n:'Superviviente herido',ico:'🩹',impl:true,minFloor:4}, doscofres:{n:'Dos cofres',ico:'📦',impl:true},
   estatua:{n:'Estatua viviente',ico:'🗿',impl:true}, emboscada:{n:'Sala de la Emboscada',ico:'⚔',impl:true},
-  tesoro:{n:'Sala del Tesoro',ico:'💰',impl:true}, errante:{n:'Mercader errante',ico:'🧳',impl:false,noFixedMerchant:true},
+  tesoro:{n:'Sala del Tesoro',ico:'💰',impl:true}, errante:{n:'Mercader errante',ico:'🧳',impl:true,noFixedMerchant:true},
   nido:{n:'Nido de ratas',ico:'🐀',impl:true}, hueco:{n:'Hueco del Gusano',ico:'🕳',impl:true}, idolo:{n:'Ídolo goblin',ico:'👺',impl:true},
   puente:{n:'Puente que cruje',ico:'🌉',impl:true}, hongos:{n:'Hongos luminosos',ico:'🍄',impl:true}, marea:{n:'Marea creciente',ico:'🌊',impl:true,onlyFloors:[7,8]},
   cripta:{n:'Cripta que se abre',ico:'🪦',impl:true}, estanque:{n:'Estanque helado',ico:'🧊',impl:true}, espejoE:{n:'Espejo de escarcha',ico:'🪞',impl:true}, ventisca:{n:'Ventisca',ico:'❄',impl:true,onlyFloors:[13,16,17]},
   circulo:{n:'Círculo rúnico',ico:'🔵',impl:true}, runas:{n:'Altar de runas',ico:'🔷',impl:true}, almas:{n:'Espejo de las almas',ico:'👻',impl:true}
 };
+let _errZone=null; // zona (3-5) elegida al repartir al Mercader errante: así no se amontona en la zona 5
 let _cadZone=null; // zona elegida al repartir (uniforme entre las zonas posibles), para que cada NPC aparezca parejo
 function eventEligibleFloor(id,floor){
   const d=EVENT_DEFS[id];if(!d)return false;
   if(d.minFloor&&floor<d.minFloor)return false;
   if(d.noFixedMerchant&&(floor-1)%3===1)return false; // el Enano fijo está en fi%3===1
+  if(id==='errante'&&!(_errZone!==null?[_errZone]:[3,4,5]).some(z=>(EVENT_FLOORS[z]||[]).includes(floor)))return false;
   if(id==='cadaver'&&(!cadaverFloorOK(floor-1)||(_cadZone!==null&&sealZoneIdx(floor-1)!==_cadZone)))return false; // necesita un piso de reliquia 2-4 más abajo
   return true;
 }
@@ -4717,7 +4740,7 @@ function dealEvents(){
   const deck=EVENT_GENERIC_DECK.slice();
   for(let i=deck.length-1;i>0;i--){const j=rnd(i+1);[deck[i],deck[j]]=[deck[j],deck[i]];}
   const hand=deck.slice(0,EVENT_GENERIC_PER_RUN),placed=[];
-  _cadZone=null;
+  _cadZone=null;_errZone=hand.includes('errante')?[3,4,5][rnd(3)]:null;
   if(hand.includes('cadaver')){const zs=[0,1,2,3,4].filter(z=>(EVENT_FLOORS[z+1]||[]).some(f=>f>=EVENT_DEFS.cadaver.minFloor&&cadaverFloorOK(f-1)));_cadZone=zs.length?zs[rnd(zs.length)]:null;}
   const empty=allF.filter(f=>!ev[f].length);
   for(let i=empty.length-1;i>0;i--){const j=rnd(i+1);[empty[i],empty[j]]=[empty[j],empty[i]];}
@@ -5039,7 +5062,7 @@ const CRYPT_RELIC_CURSE=0.25;
 // ni los ítems del Mercader errante. rarity 'rare' → mágicas: se ven sin identificar y pueden estar malditas.
 const CRYPT_RELICS=[
   {n:'Sello del Cruzado',atk:1,def:3,tier:4,rarity:'rare',baseNoun:'Anillo',relic:true,desc:'Los no-muertos te hacen 20% menos de daño.'},
-  {n:'Anillo del Rey Pálido',atk:2,def:2,tier:4,rarity:'rare',baseNoun:'Anillo',relic:true,desc:'Los drenajes permanentes (HP máx del Vampiro, FUE de la Cascabel) se reducen a la mitad.'},
+  {n:'Anillo del Rey Pálido',atk:2,def:2,tier:4,rarity:'rare',baseNoun:'Anillo',relic:true,desc:'Los drenajes permanentes (HP máx del Vampiro; FUE de la Cascabel, del Espectro y de la Momia Helada; FUE/DES del rayo de Xanthir) se reducen a la mitad.'},
   {n:'Amuleto del Sepulturero',atk:1,def:2,tier:4,rarity:'rare',baseNoun:'Amuleto',relic:true,desc:'Al matar un no-muerto recuperás 4% de tu HP máximo (mínimo 3).'},
   {n:'Amuleto de Hueso Bendito',atk:1,def:2,tier:4,rarity:'rare',baseNoun:'Amuleto',relic:true,desc:'Las pociones de vida curan 30% más.'}
 ];
@@ -6679,6 +6702,208 @@ function drawVisionGhost(e,camX,camY){
   CX.fillStyle=`rgba(230,200,255,${0.75*pu})`;CX.strokeStyle='rgba(40,10,70,0.8)';CX.lineWidth=1;
   CX.beginPath();CX.arc(cx,cy,3.2,0,Math.PI*2);CX.fill();CX.stroke();
 }
+// ══════════════════════════════════════════════════════════════════
+// 🧳 MERCADER ERRANTE (Etapa 3h) — viajero con capucha que vende ÚNICOS
+// Aparece solo en las zonas 3-5, en pisos sin el Enano fijo. Ofrece 3 ítems únicos
+// (de un total de 15) más 2 consumibles; solo se puede comprar UN único: después
+// el viajero deja de vender y de comprar. Los cambios de oferta cuestan 100/200/400.
+// ══════════════════════════════════════════════════════════════════
+const ERRANTE_REROLL_COST=[100,200,400];
+const ERRANTE_REROLLS={guerrero:[0,0,2,3,3],clerigo:[0,0,2,3,3],barbaro:[0,0,1,1,1],mago:[0,0,1,1,1]}; // por zona 1-5
+const ERRANTE_REFLECT=2,ERRANTE_CONSTRUCT_PCT=0.15,ERRANTE_ECO_PCT=0.20,ERRANTE_CORAZA_HP=0.10,ERRANTE_HOJA_HP=2,ERRANTE_HOJA_HUNGER=25,ERRANTE_AVARO_STEP=350,ERRANTE_AVARO_FORGIVE=4,ERRANTE_AVARO_CAP=4,ERRANTE_PASO_TURNS=3,ERRANTE_TRAP_RANGE=3;
+const ERRANTE_ITEMS=[
+  {n:'Daga del Caravanero',slot:'weapon',atk:9,def:0,tier:3,rarity:'rare',price:200,z:[1,3],mageOK:true,classOnly:['guerrero','clerigo','mago'],surpriseMul:3,desc:'Los golpes a un enemigo dormido hacen el TRIPLE de daño (en vez del doble).'},
+  {n:'Casco del Vigía',slot:'helmet',atk:0,def:4,tier:3,rarity:'rare',price:250,z:[1,3],mageOK:true,visionBonus:1,desc:'+1 casilla de visión (no atraviesa los topes de la ventisca ni de los cuartos oscuros).'},
+  {n:'Botas de Paso Silencioso',slot:'boots',atk:0,def:2,tier:3,rarity:'rare',price:300,z:[1,5],mageOK:true,sleepyFoes:true,desc:'Los enemigos dormidos tienen la MITAD de chances de despertar por tu cercanía, por puertas o por huesos.'},
+  {n:'Guanteletes de Ceniza',slot:'gloves',atk:4,def:0,tier:3,rarity:'rare',price:300,z:[3,5],constructBonus:ERRANTE_CONSTRUCT_PCT,desc:'+15% de daño contra golems y constructos.'},
+  {n:'Yelmo del Centinela',slot:'helmet',atk:0,def:3,tier:4,rarity:'epic',price:650,z:[3,5],mageOK:true,trapSense:ERRANTE_TRAP_RANGE,desc:'Revela las trampas que estén a 3 casillas de vos.'},
+  {n:'Capa de Viaje de Nareth',slot:'armor',atk:0,def:6,tier:4,rarity:'epic',price:700,z:[3,5],mageOK:true,classOnly:['guerrero','clerigo','mago'],hungerHalf:true,desc:'El hambre corre a la mitad de velocidad (no se suma al Anillo del Estómago Firme ni a la Runa de Ayuno).'},
+  {n:'Escudo del Mártir Errante',slot:'shield',atk:0,def:8,tier:4,rarity:'epic',price:700,z:[3,5],classOnly:['guerrero','clerigo'],errShield:true,reflectDmg:ERRANTE_REFLECT,desc:'Cada golpe cuerpo a cuerpo que recibís devuelve 2 de daño al atacante.'},
+  {n:'Amuleto del Avaro',slot:'jewelry',atk:0,def:0,tier:4,rarity:'epic',price:750,z:[3,5],mageOK:true,baseNoun:'Amuleto',goldMaster:true,desc:'Perdona los primeros 4 puntos de penalidad de DES por cargar oro (hasta 1.400 de oro). Además: +1 ATK y +1 DEF por cada 350 de oro (tope +4).'},
+  {n:'Espada del Cartógrafo',slot:'weapon',atk:20,def:0,tier:5,rarity:'epic',price:800,z:[3,5],classOnly:['guerrero','clerigo','barbaro'],roomReveal:true,desc:'Al entrar a una sala se revela completa (no revela cuartos oscuros ni salas secretas).'},
+  {n:'Égida del Primer Golpe',slot:'shield',atk:0,def:6,tier:4,rarity:'epic',price:800,z:[3,5],classOnly:['guerrero','clerigo'],errShield:true,firstHitShield:true,desc:'El primer golpe que recibís al llegar por primera vez a un piso no te hace daño.'},
+  {n:'Hoja Hambrienta',slot:'weapon',atk:16,def:0,tier:5,rarity:'epic',price:850,z:[3,5],classOnly:['guerrero','clerigo'],killHeal:ERRANTE_HOJA_HP,desc:'Cada muerte que causás te cura 2 PV, pero te cuesta 25 de hambre.'},
+  {n:'Túnica del Eco',slot:'armor',atk:0,def:3,int:3,tier:5,rarity:'epic',price:850,z:[3,5],classOnly:'mago',robe:true,freeCast:ERRANTE_ECO_PCT,desc:'20% de que un hechizo no gaste maná. Exclusiva del Mago.'},
+  {n:'Coraza del Último Rey',slot:'armor',atk:0,def:14,tier:5,rarity:'epic',price:900,z:[3,5],classOnly:['guerrero','clerigo'],hpPct:ERRANTE_CORAZA_HP,desc:'+10% de HP máximo.'},
+  {n:'Filo del Peregrino',slot:'weapon',atk:26,def:0,tier:6,rarity:'epic',price:900,z:[4,5],classOnly:['guerrero','clerigo'],goldPerKill:1,desc:'+1 de oro por cada enemigo que matás.'},
+  {n:'Gran Hoja Hambrienta',slot:'weapon',atk:20,def:0,tier:5,rarity:'epic',price:850,z:[3,5],classOnly:'barbaro',twoHanded:true,baseNoun:'Hoja',killHeal:ERRANTE_HOJA_HP,desc:'Gran Arma (+25% en Desatar Furia). Cada muerte que causás te cura 2 PV, pero te cuesta 25 de hambre. Solo Bárbaro.'},
+  {n:'Gran Filo del Peregrino',slot:'weapon',atk:26,def:0,tier:6,rarity:'epic',price:900,z:[4,5],classOnly:'barbaro',twoHanded:true,baseNoun:'Filo',goldPerKill:1,desc:'Gran Arma (+25% en Desatar Furia). +1 de oro por cada enemigo que matás. Solo Bárbaro.'},
+  {n:'Anillo del Viajero Eterno',slot:'jewelry',atk:3,def:3,tier:6,rarity:'legendary',price:2200,z:[4,5],mageOK:true,baseNoun:'Anillo',pasoPeregrino:true,desc:'Paso del Peregrino (F): una vez por piso, canalizá 3 turnos para volver a la escalera de subida. Se corta si te golpean.'}
+];
+// ── Helpers de efectos pasivos de ítems únicos (se leen de los slots equipados) ──
+function uqItems(){return SLOTS.map(s=>pl&&pl[s.key]).filter(Boolean);}
+function uqHas(flag){return uqItems().some(i=>i[flag]);}
+function uqVal(flag,def){for(const i of uqItems())if(i[flag]!==undefined&&i[flag]!==false)return i[flag];return def;}
+function avaroBonus(){return uqHas('goldMaster')?Math.min(ERRANTE_AVARO_CAP,Math.floor(pl.gold/ERRANTE_AVARO_STEP)):0;}
+function wakeMul(){return uqHas('sleepyFoes')?0.5:1;}
+const CONSTRUCT_TYPES=['armadura_animada','automata_hierro','caballero_piedra','golem_piedra'];
+function isConstruct(enemy){const E=ET[enemy.type];return !!(E&&(E.golem||CONSTRUCT_TYPES.includes(enemy.type)));}
+// Yelmo del Centinela (trampas) y Espada del Cartógrafo (salas): se aplican cada vez que se recalcula la visión.
+function errantePassives(fl,room,dark){
+  const ts=uqVal('trapSense',0);
+  if(ts&&fl.traps)fl.traps.forEach(t=>{if(!t.revealed&&Math.max(Math.abs(t.x-pl.x),Math.abs(t.y-pl.y))<=ts){t.revealed=true;msg('👁 El Yelmo del Centinela delata una trampa cerca.');}});
+  if(uqHas('roomReveal')&&room&&!dark&&!room.dark&&!room.isSecretRoom&&!room._cartog){
+    room._cartog=true;
+    for(let y=room.y-1;y<=room.y+room.h;y++)for(let x=room.x-1;x<=room.x+room.w;x++){const c=fl.cells[y]?.[x];if(c)c.exp=true;}
+    msg('🗺 La Espada del Cartógrafo te muestra la sala completa.');
+  }
+}
+// Égida del Primer Golpe: absorbe el primer golpe tras la PRIMERA llegada a cada piso.
+function egidaAbsorb(){
+  if(uqHas('firstHitShield')&&pl.egidaReady){pl.egidaReady=false;msg('🛡 La Égida del Primer Golpe absorbe el impacto. No sentís nada.');pushDefenseFlash(pl.x,pl.y);return true;}
+  return false;
+}
+// Hoja Hambrienta (curación a costa de hambre) y Filo del Peregrino (oro): al matar.
+function errKillEffects(){
+  if(!pl)return;
+  const kh=uqVal('killHeal',0);
+  if(kh){pl.hunger=Math.max(0,pl.hunger-ERRANTE_HOJA_HUNGER);if(pl.hp<pl.maxHp){const h=Math.min(kh,pl.maxHp-pl.hp);pl.hp+=h;pushFloat('+'+h,'#60e080',pl.x,pl.y);}}
+  const gk=uqVal('goldPerKill',0);
+  if(gk)pl.gold+=gk;
+}
+// Túnica del Eco: si el turno gastó maná, 20% de devolverlo (un solo punto para los ~40 hechizos).
+function ecoPre(){
+  if(!pl||!pl.alive)return;
+  if(pl.cls==='mago'&&uqHas('freeCast')&&pl._ecoSnap!==undefined&&pl.res<pl._ecoSnap&&Math.random()<uqVal('freeCast',0)){
+    const d=pl._ecoSnap-pl.res;pl.res=pl._ecoSnap;msg('✨ La Túnica del Eco devuelve '+d+' PM: el hechizo no gastó maná.');
+  }
+}
+function ecoPost(){if(pl)pl._ecoSnap=(pl.cls==='mago'&&uqHas('freeCast'))?pl.res:undefined;}
+// Paso del Peregrino (Anillo del Viajero Eterno): 1 vez por piso, canaliza 3 turnos y te lleva a la escalera de subida.
+function pasoUpStair(fl){for(let y=0;y<fl.h;y++)for(let x=0;x<fl.w;x++){const t=fl.cells[y][x].t;if(t===T.SU||t===T.EXIT)return{x,y};}return null;}
+function pasoAvailable(){
+  if(!pl||!uqHas('pasoPeregrino'))return false;
+  const fl=floors[cur];if(!fl||fl.isSurface||pl.floor>=NF)return false;
+  return !((pl.pasoUsed||{})[pl.floor]);
+}
+function usePaso(){
+  if(!uqHas('pasoPeregrino')){msg('🧭 Necesitás el Anillo del Viajero Eterno puesto.');return;}
+  if(!pasoAvailable()){msg('🧭 El Paso del Peregrino ya se usó en este piso (o no funciona acá).');return;}
+  const fl=floors[cur],st=pasoUpStair(fl);
+  if(!st){msg('🧭 No hay escalera de subida a la que volver.');return;}
+  if(pl.x===st.x&&pl.y===st.y){msg('🧭 Ya estás en la escalera de subida.');return;}
+  msg('🧭 Empezás a canalizar el Paso del Peregrino… ('+ERRANTE_PASO_TURNS+' turnos; se corta si te golpean)');
+  for(let t=1;t<=ERRANTE_PASO_TURNS;t++){
+    const hp0=pl.hp;
+    endTurn();
+    if(!pl.alive||gs!==GS.PLAYING)return;
+    if(pl.hp<hp0){msg('🧭 ¡Te golpean! La canalización se corta.');return;}
+  }
+  const spots=[st].concat(eventBfsDist(fl,st.x,st.y,2));
+  const free=spots.find(c=>fl.cells[c.y][c.x].t!==T.WALL&&!fl.enemies.some(e=>e.alive&&e.x===c.x&&e.y===c.y));
+  if(!free){msg('🧭 Algo bloquea la escalera. El hechizo se desvanece.');return;}
+  pl.pasoUsed=pl.pasoUsed||{};pl.pasoUsed[pl.floor]=true;
+  pl.x=free.x;pl.y=free.y;updateFOV();flash=300;flashCol='#a0c0f0';
+  msg('🧭 El Paso del Peregrino te devuelve a la escalera de subida.');
+  if(pl.quick==='paso')pl.quick='vida';
+}
+// ── Oferta, compra y diálogo ──
+function errZone(){for(const z of [1,2,3,4,5])if((EVENT_FLOORS[z]||[]).includes(pl.floor))return z;return Math.min(5,Math.max(1,Math.floor((pl.floor-1)/6)+1));}
+function errCanUse(it){
+  if(it.classOnly){const arr=Array.isArray(it.classOnly)?it.classOnly:[it.classOnly];if(!arr.includes(pl.cls))return false;}
+  if(pl.cls==='mago'&&!it.mageOK&&it.classOnly!=='mago')return false;
+  return true;
+}
+function errSlotEmoji(it){const k=it.slot==='jewelry'?(it.baseNoun==='Amuleto'?'amulet':'jewelry'):it.slot;return (SLOTS.find(s=>s.key===k)||{emoji:'•'}).emoji;}
+function erranteBuildOffer(ev){
+  const z=errZone();
+  const pool=ERRANTE_ITEMS.filter(it=>z>=it.z[0]&&z<=it.z[1]&&errCanUse(it));
+  for(let i=pool.length-1;i>0;i--){const j=rnd(i+1);[pool[i],pool[j]]=[pool[j],pool[i]];}
+  let left=pool.length>3?pool.length%3:0;
+  while(left>0){ // sobrantes (1-2): se descartan primero los raros, para que épicos y legendario siempre puedan salir
+    let k=pool.findIndex(it=>it.rarity==='rare');if(k<0)k=pool.length-1;
+    pool.splice(k,1);left--;
+  }
+  const groups=[];for(let i=0;i<pool.length;i+=3)groups.push(pool.slice(i,i+3).map(it=>it.n));
+  ev.groups=groups;ev.gi=0;ev.rer=0;
+  ev.rerMax=Math.min((ERRANTE_REROLLS[pl.cls]||[0,0,1,1,1])[z-1]||0,Math.max(0,groups.length-1));
+  ev.scroll=['identscroll','enchant','blessing'][rnd(3)];
+  ev.potBought=false;ev.scrollBought=false;
+}
+function erranteMake(it){
+  const {price,z,slot,...rest}=it;
+  return finalizeShopItem({...rest,mod:0,errItem:true});
+}
+function erranteStatLine(it){
+  const p=[];if(it.atk)p.push('ATK +'+it.atk);if(it.def)p.push('DEF +'+it.def);if(it.int)p.push('INT +'+it.int);
+  return p.join(' · ');
+}
+const ERRANTE_SCROLLS={identscroll:{n:'📜 Pergamino de Identificación',price:70},enchant:{n:'✨ Pergamino de Encantamiento',price:100},blessing:{n:'📜 Pergamino de Bendición',price:120}};
+function erranteBuy(fl,ev,it){
+  const price=relicPrice(it.price);
+  if(pl.gold<price){msg(TEXTS.NOT_ENOUGH_GOLD);return erranteMenu(fl,ev);}
+  const item=erranteMake(it);
+  const slotKey=resolveJewelrySlotKey(it.slot,item),slotDef=SLOTS.find(s=>s.key===slotKey);
+  if(!storeOrAutoSell(pl[slotDef.invKey],item)){msg(TEXTS.INVENTORY_FULL_CANT_BUY);return erranteMenu(fl,ev);}
+  pl.gold-=price;ev.closed=true;ev.used=true;
+  msg('🧳 Compraste '+it.n+' por '+price+' de oro. Está en tu inventario, identificada y sin maldición.');
+  msg('🧳 El viajero guarda sus cosas: "Trato hecho. No te vendo ni te compro nada más."');
+  pushSparkle(pl.x,pl.y,'#f0c020');
+  return null;
+}
+function erranteMenu(fl,ev){
+  const g=ev.groups[ev.gi],opts=[];
+  g.forEach(nm=>{
+    const it=ERRANTE_ITEMS.find(x=>x.n===nm),price=relicPrice(it.price),col=RARITY_COLORS[it.rarity]||'#c0a060';
+    opts.push({label:`<span style="color:${col}">${errSlotEmoji(it)} ${it.n}</span> <span style="font-size:8px;color:#8a7040">${INV_RAR[it.rarity]||''}</span><div style="font-size:9px;font-weight:normal;color:#b89860;margin-top:2px;line-height:1.35">${erranteStatLine(it)}${erranteStatLine(it)?' · ':''}${it.desc}</div>${(it.slot==='weapon'&&pl.cls==='barbaro'&&pl.weapon&&pl.weapon.twoHanded&&!it.twoHanded)?`<div style=\"font-size:9px;font-weight:normal;color:#e08050;margin-top:2px\">⚠ Perderías el +25% de Desatar Furia de tu Gran Arma.</div>`:''}${(it.slot==='weapon'&&pl.weapon&&(pl.weapon.atk||0)>it.atk)?`<div style="font-size:9px;font-weight:normal;color:#e08050;margin-top:2px">⚠ Tu arma actual (${pl.weapon.n}) tiene más ATK (${pl.weapon.atk}).</div>`:''}`,
+      desc:'',btn:'🪙 '+price,disabled:pl.gold<price,fn:()=>erranteBuy(fl,ev,it)});
+  });
+  const f=pl.floor;
+  if(!ev.potBought){const pp=relicPrice(14+f*3);opts.push({label:'🧪 Poción de Vida',desc:'No cierra el trato',btn:'🪙 '+pp,disabled:pl.gold<pp,fn:()=>{pl.gold-=pp;pl.potions++;ev.potBought=true;msg(TEXTS.BUY_POTION);return erranteMenu(fl,ev);}});}
+  if(!ev.scrollBought){const sc=ERRANTE_SCROLLS[ev.scroll],sp=relicPrice(sc.price);opts.push({label:sc.n,desc:'No cierra el trato',btn:'🪙 '+sp,disabled:pl.gold<sp,fn:()=>{pl.gold-=sp;ev.scrollBought=true;
+    if(ev.scroll==='identscroll'){pl.identifyScrolls=(pl.identifyScrolls||0)+1;msg(TEXTS.BUY_IDENT_SCROLL);}
+    else if(ev.scroll==='enchant'){pl.enchantScrolls=(pl.enchantScrolls||0)+1;msg(TEXTS.BUY_ENCHANT_SCROLL);}
+    else{pl.blessScrolls=(pl.blessScrolls||0)+1;msg(TEXTS.BUY_BLESS_SCROLL);}
+    return erranteMenu(fl,ev);}});}
+  if(ev.rerMax>0){
+    if(ev.rer<ev.rerMax){const rc=ERRANTE_REROLL_COST[Math.min(ev.rer,2)];opts.push({label:'🔄 Ver otras mercancías',desc:`Cambio ${ev.rer+1} de ${ev.rerMax}`,btn:'🪙 '+rc,disabled:pl.gold<rc,fn:()=>{pl.gold-=rc;ev.rer++;ev.gi++;msg('🧳 El viajero revuelve su mochila y saca otras cosas.');return erranteMenu(fl,ev);}});}
+    else opts.push({label:'🔄 Sin más mercancías',desc:'Ya viste todo lo que trae',btn:'—',disabled:true,fn:()=>null});
+  }
+  // Vender repuestos (mismo valor que el Enano), solo mientras el trato siga abierto
+  const sell=sellableItems().sort((a,b)=>b.value-a.value).slice(0,6);
+  sell.forEach(sv=>{opts.push({label:`${sv.slot.emoji} Vender: ${itemDisplayName(sv.item)}`,desc:'',btn:'🪙 +'+sv.value,fn:()=>{
+    const arr=pl[sv.slot.invKey],ix=arr.indexOf(sv.item);if(ix>=0){arr.splice(ix,1);pl.gold+=sv.value;msg(TEXTS.SELL_ITEM(sv.item,sv.value));}
+    return erranteMenu(fl,ev);}});});
+  return {title:'🧳 MERCADER ERRANTE',sub:'Un viajero encapuchado con una linterna. Sus cosas no son de este mundo.',
+    text:`Tu oro: <strong style="color:#c9a227">🪙 ${pl.gold}</strong> · Podés comprar <strong>UN</strong> objeto único: después el viajero deja de vender y de comprar. Mercancías ${ev.gi+1}/${ev.groups.length}.`,
+    options:opts,closeLabel:'← Marcharse'};
+}
+EVENT_HANDLERS.errante=function(fl,ev){
+  if(ev.closed){msg('🧳 El viajero te saluda con un gesto: ya hicieron su trato.');return true;}
+  if(!ev.groups||!ev.groups.length)erranteBuildOffer(ev);
+  if(!ev.groups.length){msg('🧳 El viajero no tiene nada para vos.');return true;}
+  openEventDialog(erranteMenu(fl,ev));
+  return true;
+};
+// Dibujo: viajero con capucha, mochila y linterna (cel-shading suave, luz arriba-izquierda).
+function drawTraveler(sx,sy,ev,vis){
+  const a=ev.closed?0.55:(vis?1:0.6),t=animT,OUT='#160a08',x=sx,y=sy+2;
+  CX.save();CX.globalAlpha=a;CX.lineJoin='round';CX.lineWidth=1.5;CX.strokeStyle=OUT;
+  // resplandor cálido de la linterna
+  if(!ev.closed){const fl=0.8+0.2*Math.sin(t*5)+0.05*Math.sin(t*13),g=CX.createRadialGradient(x+9,y+1,0,x+9,y+1,TL*0.8);g.addColorStop(0,`rgba(255,200,90,${0.45*fl})`);g.addColorStop(1,'transparent');CX.fillStyle=g;CX.beginPath();CX.arc(x+9,y+1,TL*0.8,0,Math.PI*2);CX.fill();}
+  CX.fillStyle='rgba(0,0,0,.4)';CX.beginPath();CX.ellipse(x,y+11,10,3.5,0,0,Math.PI*2);CX.fill();
+  // mochila grande atrás
+  CX.fillStyle='#6a4a2a';CX.beginPath();CX.ellipse(x-7,y-1,5.5,7,0.1,0,Math.PI*2);CX.fill();CX.stroke();
+  CX.fillStyle='#8a6a3a';CX.beginPath();CX.ellipse(x-8.4,y-3,2.6,3.4,0,0,Math.PI*2);CX.fill();
+  CX.strokeStyle='#d8c090';CX.lineWidth=1;CX.beginPath();CX.moveTo(x-11,y+4);CX.lineTo(x-4,y+4);CX.stroke();CX.strokeStyle=OUT;CX.lineWidth=1.5; // petate
+  // capa
+  const bob=Math.sin(t*2)*0.6,g2=CX.createLinearGradient(x-8,y-10,x+8,y+11);g2.addColorStop(0,'#5a7a6a');g2.addColorStop(1,'#26382e');CX.fillStyle=g2;
+  CX.beginPath();CX.moveTo(x-8,y+10);CX.quadraticCurveTo(x-10,y-4+bob,x-3,y-10);CX.quadraticCurveTo(x+4,y-11,x+7,y-3);CX.quadraticCurveTo(x+9,y+4,x+9,y+10);CX.closePath();CX.fill();CX.stroke();
+  CX.fillStyle='rgba(255,255,255,.18)';CX.beginPath();CX.moveTo(x-6,y+4);CX.quadraticCurveTo(x-7,y-4,x-2,y-8);CX.quadraticCurveTo(x-3,y-1,x-3,y+6);CX.closePath();CX.fill(); // luz de borde
+  // botas
+  CX.fillStyle='#2a2018';CX.beginPath();CX.ellipse(x-3,y+10,3.2,2,0,0,Math.PI*2);CX.fill();CX.stroke();CX.beginPath();CX.ellipse(x+4,y+10,3.2,2,0,0,Math.PI*2);CX.fill();CX.stroke();
+  // capucha: la cara queda en sombra con dos ojos
+  CX.fillStyle='#3a5a4a';CX.beginPath();CX.arc(x,y-12,6,Math.PI*0.95,Math.PI*0.05+Math.PI*2);CX.lineTo(x+5,y-6);CX.quadraticCurveTo(x,y-4,x-5,y-6);CX.closePath();CX.fill();CX.stroke();
+  CX.fillStyle='#0c0806';CX.beginPath();CX.ellipse(x,y-10,3.6,3.2,0,0,Math.PI*2);CX.fill();
+  CX.fillStyle=ev.closed?'#a09070':'#ffd870';CX.fillRect(x-2.3,y-10.6,1.5,1.3);CX.fillRect(x+0.9,y-10.6,1.5,1.3);
+  // linterna en la mano derecha
+  CX.strokeStyle=OUT;CX.lineWidth=1.3;CX.beginPath();CX.moveTo(x+6,y-1);CX.lineTo(x+9,y-4);CX.stroke();
+  CX.fillStyle='#3a3a40';CX.fillRect(x+7,y-5,5,1.6);CX.strokeRect(x+7,y-5,5,1.6);
+  CX.fillStyle=ev.closed?'#6a5a40':`rgba(255,${190+Math.floor(30*Math.sin(t*5))},80,1)`;CX.fillRect(x+7.4,y-3.4,4.2,5);CX.strokeRect(x+7.4,y-3.4,4.2,5);
+  CX.fillStyle='#3a3a40';CX.fillRect(x+7,y+1.6,5,1.4);CX.strokeRect(x+7,y+1.6,5,1.4);
+  CX.restore();
+}
+
 function triggerEvent(fl,ev){const h=EVENT_HANDLERS[ev.id];return h?h(fl,ev):false;}
 
 function startGame(){
@@ -6782,7 +7007,9 @@ function startGame(){
 // La superficie: plaza abierta de 26x16 con borde de "bosque" (muros verdes por el theme),
 // algunos árboles sueltos, la entrada al dungeon abajo al centro, tienda de armas a la
 // izquierda, tienda de magia a la derecha, y el Excelsior Transporter arriba al centro.
-function hasRingSustainStr(){return pl.jewelry&&pl.jewelry.n==='Anillo de Sostener Fuerza';}
+function hasRingSustainStr(){return !!(pl.jewelry&&(pl.jewelry.n==='Anillo del Vigor Eterno'||pl.jewelry.n==='Anillo de Sostener Fuerza'));}
+// Vigor Eterno (épico) bloquea siempre; Sostener Fuerza (raro) bloquea cada drenaje de FUE con 50%.
+function ringBlocksStr(){if(!pl.jewelry)return false;if(pl.jewelry.n==='Anillo del Vigor Eterno')return true;return pl.jewelry.n==='Anillo de Sostener Fuerza'&&Math.random()<0.5;}
 function applyLevelUp(){
   pl.level++;
   // HP por nivel escala con CON: antes era parejo para las 3 clases (4+rnd(5), prom 6.0/nivel).
@@ -6845,7 +7072,7 @@ function spendHunger(extra){
   // acumulador fraccionario sí logra la mitad real: se acumula la deuda de hambre y solo
   // se descuenta HP de hambre cuando la deuda cruza 1 entero — con el anillo, eso pasa
   // cada 2 turnos en vez de cada 1.
-  const rate=((hasRingIronStomach()||pl.runa==='ayuno')?0.5:1)*buffMul('hunger'); // Runa de Ayuno: no acumula con el Anillo del Estómago Firme; // Anillo del Estómago Firme: opuesto filosófico del Anillo de Regeneración; buffMul: maldición de la Fuente (Etapa 3)
+  const rate=((hasRingIronStomach()||pl.runa==='ayuno'||uqHas('hungerHalf'))?0.5:1)*buffMul('hunger'); // Runa de Ayuno: no acumula con el Anillo del Estómago Firme; // Anillo del Estómago Firme: opuesto filosófico del Anillo de Regeneración; buffMul: maldición de la Fuente (Etapa 3)
   pl.hungerDebt=(pl.hungerDebt||0)+(1+(extra||0))*rate;
   const whole=Math.floor(pl.hungerDebt);
   if(whole>0){pl.hunger=Math.max(0,pl.hunger-whole);pl.hungerDebt-=whole;}
@@ -6918,6 +7145,7 @@ function killPl(cause,vol,byHunger){
 // ══════════════════════════════════════════════════════════════════
 function tooHeavyForMago(slotKey,item){
   if(item.robe)return false; // las túnicas arcanas son tela, no metal — nunca cuentan como "pesadas" pese a su tier alto
+  if(item.mageOK)return false; // ítems únicos del Mercader errante livianos (Mago)
   if(item.staff)return false; // los bastones están diseñados PARA el Mago — su tier nominal (para venta/escala) no es peso real
   return pl.cls==='mago'&&MAGO_MAX_TIER[slotKey]!==undefined&&item.tier>MAGO_MAX_TIER[slotKey];
 }
@@ -6930,7 +7158,7 @@ function tooHeavyForMago(slotKey,item){
 // Un ítem del slot `shield` puede ser: un escudo REAL (tabla SHIELDS) o, para el Bárbaro,
 // un arma de una mano (tabla WEAPS) enrutada a su mano izquierda. Se distingue por nombre —
 // las dos tablas nunca comparten nombre — sin agregar un flag nuevo a ningún ítem existente.
-function isShieldItem(item){return SHIELDS.some(s=>s.n===item.n);}
+function isShieldItem(item){return !!item.errShield||SHIELDS.some(s=>s.n===item.n);}
 // El Bárbaro JAMÁS porta un escudo real — su mano izquierda es para otra arma o para nada.
 function barbaroTwoHanded(slotKey,item){
   return pl.cls==='barbaro'&&slotKey==='shield'&&item.tier>0&&isShieldItem(item);
@@ -7300,7 +7528,8 @@ function plAtk(enemy,ranged,opts={}){
     else if(opts.tag)extra+=opts.tag;
   }
   // Ataque sorpresa — enemigo dormido
-  if(surprise){dmg=Math.floor(dmg*2);extra+=' 💤SORPRESA';enemy.asleep=false;}
+  if(surprise){dmg=Math.floor(dmg*uqVal('surpriseMul',2));extra+=' 💤SORPRESA';enemy.asleep=false;}
+  if(uqHas('constructBonus')&&isConstruct(enemy)){dmg=Math.max(1,Math.round(dmg*(1+uqVal('constructBonus',0))));extra+=' 🔨';} // Guanteletes de Ceniza
   if(pl._web&&pl.paralyzed>0)dmg=Math.max(1,Math.floor(dmg/2)); // atrapado en telaraña: golpeás a medio daño
   { const bm=buffMul('dmg'); if(bm!==1)dmg=Math.max(1,Math.round(dmg*bm)); } // bendición/maldición de eventos (Etapa 3)
   // Golpe crítico — 8% de probabilidad
@@ -7607,6 +7836,7 @@ function killEnemy(enemy){
   if(pl.level<MAX_LEVEL)msg(TEXTS.ENEMY_XP_GAINED(E.n,xpGanado)); // antes de gainXP: pl.level todavía refleja si el tope YA estaba alcanzado antes de este kill
   gainXP(xpGanado);
   unlockCreature(enemy.type);
+  errKillEffects();
   if(E.undead&&hasRelic('Amuleto del Sepulturero')&&pl.hp<pl.maxHp){ // Sepulturero: 4% del HP máx (mín. 3) al matar un no-muerto
     const hh=Math.min(pl.maxHp-pl.hp,Math.max(RELIC_SEPULTURERO_MIN,Math.round(pl.maxHp*RELIC_SEPULTURERO_PCT)));
     pl.hp+=hh;pushFloat('+'+hh,'#60e080',pl.x,pl.y);msg('⚰ El Amuleto del Sepulturero te devuelve '+hh+' PV.');
@@ -7758,10 +7988,12 @@ function resolveEnemySpecials(enemy,E,dmg){
     return false; // no hace daño de HP
   }
   // Serpiente de Cascabel: drena STR (salvo Anillo de Sostener Fuerza)
-  if(E.drainStr&&Math.random()<0.5){
-    if(hasRingSustainStr())msg(TEXTS.RATTLER_DRAIN_BLOCKED);
-    else if(hasRelic('Anillo del Rey Pálido')&&Math.random()<0.5)msg('💍 El Anillo del Rey Pálido resiste el veneno que drena tu fuerza.'); // mitad del drenaje de 1 FUE = 50% de que no pase
-    else{pl.str=Math.max(1,pl.str-1);msg(TEXTS.RATTLER_DRAIN);}
+  // drainStr = probabilidad por golpe de drenar 1 FUE: Cascabel 40%, Espectro 50%, Momia Helada 60%.
+  if(E.drainStr&&Math.random()<E.drainStr){
+    const kind=enemy.type==='espectro'?'spec':enemy.type==='momia_helada'?'mummy':'rat';
+    if(ringBlocksStr())msg({spec:TEXTS.SPECTER_DRAIN_BLOCKED,mummy:TEXTS.MUMMY_DRAIN_BLOCKED,rat:TEXTS.RATTLER_DRAIN_BLOCKED}[kind]);
+    else if(hasRelic('Anillo del Rey Pálido')&&Math.random()<0.5)msg({spec:'💍 El Anillo del Rey Pálido te protege del toque helado del Espectro.',mummy:'💍 El Anillo del Rey Pálido te protege de las vendas de la Momia Helada.',rat:'💍 El Anillo del Rey Pálido resiste el veneno que drena tu fuerza.'}[kind]); // mitad del drenaje de 1 FUE = 50% de que no pase
+    else{pl.str=Math.max(1,pl.str-1);msg({spec:TEXTS.SPECTER_DRAIN,mummy:TEXTS.MUMMY_DRAIN,rat:TEXTS.RATTLER_DRAIN}[kind]);}
   }
   // Monstruo de Hielo: congela (pierdes turnos)
   if(E.freeze&&Math.random()<0.4){
@@ -7920,6 +8152,7 @@ function enAtk(enemy){
     dmg=relicUndeadDmg(dmg,E); // Sello del Cruzado
     if(!resolveEnemySpecials(enemy,E,dmg))return;
     if(pl.godMode)dmg=0;
+    else if(egidaAbsorb())dmg=0;
     // Piel Pétrea (Bárbaro, Bestia, nivel 18): 1 vez por piso, se dispara si el golpe sería
     // crítico o ≥25% de tu HP máxima — reduce 60% y rebota 30% del daño reducido al
     // atacante. Se evalúa ANTES de dealDamageToPlayer porque necesita el enemy real.
@@ -7940,6 +8173,7 @@ function enAtk(enemy){
       floatColor:'#ff5030',message:d=>TEXTS.ENEMY_HIT(E,d),
       pielPetreaResolvioEsteGolpe,
       killer:E.n,deathCause:`Eliminado por ${E.n} en Piso ${pl.floor}`});
+    if(!died&&dmg>0&&uqHas('reflectDmg')){const rf=uqVal('reflectDmg',0);enemy.hp-=rf;pushFloat('-'+rf,'#c0a060',enemy.x,enemy.y);msg('🛡 El Escudo del Mártir devuelve '+rf+' de daño a '+E.n+'.');if(enemy.hp<=0)killEnemy(enemy);}
     // Represalia (Baluarte, nivel 18): 20% del daño que el enemigo INFLIGIÓ (antes de
     // reducciones del jugador), reflejado de inmediato, sin tope. No se activa si el golpe
     // ya te mató (died) — no tiene sentido reflejar desde el otro lado de la muerte.
@@ -10884,6 +11118,7 @@ function quickList(){
   L.push({id:'fuego',ic:'🔥',n:'Poción de Fuego',cnt:pl.firePot||0,fn:throwFirePotion});
   L.push({id:'para',ic:'💜',n:'Poción Paralizante',cnt:pl.paraPot||0,fn:throwParaPotion});
   L.push({id:'hielo',ic:'❄',n:'Lasca de Hielo',cnt:pl.lasca||0,fn:throwLasca});
+  L.push({id:'paso',ic:'🧭',n:'Paso del Peregrino',cnt:pasoAvailable()?1:0,fn:usePaso});
   L.push({id:'hongo',ic:'🍄',n:'Hongos',cnt:(typeof shroomPackCount==='function'?shroomPackCount():0),fn:useShroom});
   return L;
 }
@@ -11393,7 +11628,7 @@ function rollChestLoot(fl,cell){
       const extraTables=[{k:'helmet',t:HELMS},{k:'gloves',t:GLOVES},{k:'shield',t:SHIELDS},{k:'boots',t:BOOTS},{k:'jewelry',t:JEWELRY}];
       const pick=extraTables[rnd(extraTables.length)];
       const maxTier=Math.min(1+Math.floor(pl.floor/3),pick.t.length-1);
-      let picked={...pick.t[1+rnd(maxTier)],mod:Math.random()<0.25?1:0};
+      let picked={...pickGear(pick.t,maxTier,pl.floor),mod:Math.random()<0.25?1:0};
       if(pick.k==='jewelry')picked=maybeSpecialRing(picked,pl.floor);
       const it=finalizeLoot(picked);
       tryEquip(pick.k,it,true);
@@ -11482,7 +11717,7 @@ function checkTile(){
   if(cell.prop==='pila_huesos'){ // huesos y calaveras amontonados: se pisan, pero crujen
     if(_boneKey!==pl.x+','+pl.y){_boneKey=pl.x+','+pl.y;
       if(hasRingLightStep())msg('🦴 Pisás los huesos sin hacer ruido.');
-      else{let w=0;fl.enemies.forEach(o=>{if(o.alive&&o.asleep&&!o.hidden&&dist2(o,pl)<=BONE_NOISE_RADIUS&&Math.random()<BONE_NOISE_WAKE){o.asleep=false;w++;}});
+      else{let w=0;fl.enemies.forEach(o=>{if(o.alive&&o.asleep&&!o.hidden&&dist2(o,pl)<=BONE_NOISE_RADIUS&&Math.random()<BONE_NOISE_WAKE*wakeMul()){o.asleep=false;w++;}});
         msg(w?'🦴 Los huesos crujen bajo tus pies... algo se despierta.':'🦴 Los huesos crujen bajo tus pies.');}}
   }else _boneKey='';
   if(cell.plank==='rot'){bridgeFall(fl,cell);return;} // Etapa 3h: tablón podrido del Puente que cruje
@@ -11921,7 +12156,10 @@ function heroThoughts(){
     }
   }
 }
-function endTurn(){
+function endTurn(){ // envoltorio: la Túnica del Eco devuelve el maná de un hechizo con 20% de chance
+  ecoPre();const r=endTurnCore();ecoPost();return r;
+}
+function endTurnCore(){
   if(gs!==GS.PLAYING)return;
   heroThoughts();
   applyZoneBuff(floors[cur],cur);
@@ -12348,7 +12586,8 @@ function fireRangedAtPlayer(e,E){
     if(n>0){pl.paralyzed=Math.max(pl.paralyzed,n);pl._web=true;msg(TEXTS.SPIDER_WEB);}
     return;
   }
-  const dmg=pl.godMode?0:relicUndeadDmg(Math.round((typeof E.rangedDmg==='function'?E.rangedDmg():3+rnd(4))*(e.guardianMul||1)),E); // Sello del Cruzado también cubre los ataques a distancia
+  let dmg=pl.godMode?0:relicUndeadDmg(Math.round((typeof E.rangedDmg==='function'?E.rangedDmg():3+rnd(4))*(e.guardianMul||1)),E);
+  if(dmg>0&&egidaAbsorb())dmg=0; // Sello del Cruzado también cubre los ataques a distancia
   pushProjectile(e.x,e.y,pl.x,pl.y,E.rangedCol||'#c060e0');
   const died=dealDamageToPlayer(dmg,{flashMs:300,flashColor:E.rangedCol||'#c060e0',lockRegen:true,
     floatColor:E.rangedCol||'#c060e0',message:d=>TEXTS.ENEMY_RANGED_HIT(E,d),
@@ -12395,7 +12634,7 @@ function tickEnemiesInner(fl){
     // Director/spec — "duplicados estáticos que no se mueven" en vez de espejar el
     // movimiento real, la versión más simple recomendada por la propia auditoría de riesgo).
     if(e.isDecoy)return;
-    if(e.asleep){if(dd===1&&pl.runa!=='silencio'&&Math.random()<0.25)e.asleep=false;else return;} // Runa de Silencio: no se despiertan al pasar cerca
+    if(e.asleep){if(dd===1&&pl.runa!=='silencio'&&Math.random()<0.25*wakeMul())e.asleep=false;else return;} // Runa de Silencio: no se despiertan al pasar cerca
     if(e.paralyzed>0){e.paralyzed--;return;} // paralizado por Poción Paralizante
     if(e.inmovilizado>0){e.inmovilizado--;return;} // Grillete de Guerra (Disciplina, nivel 15) — no puede moverse ni atacar
     // Presencia de Mando (Disciplina, nivel 30): 8%/turno de que un enemigo en radio 3
@@ -12603,8 +12842,9 @@ function tickEnemiesInner(fl){
       else if(ray===1){pl.confused=Math.max(pl.confused,controlDur(3));msg(TEXTS.TYRANT_RAY_CONFUSE);}
       else if(ray===2){
         const stat=Math.random()<0.5?'str':'dex';
-        pl[stat]=Math.max(1,pl[stat]-1);
-        msg(TEXTS.TYRANT_RAY_DRAIN(stat.toUpperCase()));
+        if(stat==='str'&&ringBlocksStr())msg('💍 Tu anillo desvía el rayo que drenaba tu FUE.');
+        else if(hasRelic('Anillo del Rey Pálido')&&Math.random()<0.5)msg('💍 El Anillo del Rey Pálido desvía el rayo que drenaba tu '+stat.toUpperCase()+'.'); // mitad del drenaje de 1 punto = 50% de que no pase
+        else{pl[stat]=Math.max(1,pl[stat]-1);msg(TEXTS.TYRANT_RAY_DRAIN(stat.toUpperCase()));}
       }else{
         const dmg=pl.godMode?0:zoneDmg(e,6+rnd(8));
         dealDamageToPlayer(dmg,{flashMs:350,flashColor:'#a060e0',lockRegen:true,
@@ -14108,7 +14348,7 @@ function shopStock(){
     const tables=[{k:'weapon',t:WEAPS},{k:'armor',t:ARMS},{k:'helmet',t:HELMS},{k:'gloves',t:GLOVES},{k:'shield',t:SHIELDS},{k:'boots',t:BOOTS},{k:'jewelry',t:JEWELRY},{k:'ranged',t:RANGED}];
     const pick=tables[rnd(tables.length)];
     const maxTier=Math.min(1+Math.floor(f/2),pick.t.length-1);
-    const item=finalizeShopItem({...pick.t[1+rnd(maxTier)],mod:Math.random()<0.3?1:0});
+    const item=finalizeShopItem({...pickGear(pick.t,maxTier,f),mod:Math.random()<0.3?1:0});
     pl.shopGear={slot:pick.k,item};pl.shopGearFloor=f;pl.shopGearBought=false;
   }
   if(!pl.shopGearBought){
@@ -14247,7 +14487,7 @@ function showSurfaceShop(kind){
         // ARMS: excluye la Túnica Arcana (último índice) — épica de drop, no de vidriera
         const cap=p.k==='armor'?p.t.length-2:p.t.length-1;
         const maxTier=Math.min(1+Math.floor((pl.maxFloor||1)/3),cap);
-        const item=finalizeShopItem({...p.t[1+rnd(maxTier)],mod:Math.random()<0.35?1:0});
+        const item=finalizeShopItem({...pickGear(p.t,maxTier,pl.floor),mod:Math.random()<0.35?1:0});
         return{slot:p.k,item,bought:false};
       });
     }
@@ -20883,6 +21123,7 @@ function drawItems(){
     if(ev.id==='marea'){drawFloodGate(sx,sy,ev,c.vis);return;}
     if(ev.id==='circulo'){drawCirculoRunico(sx,sy,ev,c.vis);return;}
     if(ev.id==='cadaver'){drawSurvivor(sx,sy,ev,c.vis);return;}
+    if(ev.id==='errante'){drawTraveler(sx,sy,ev,c.vis);return;}
     const a=ev.used?0.35:(c.vis?1:0.55);
     CX.save();CX.globalAlpha=a;
     if(!ev.used){const pu=0.6+0.4*Math.sin(animT*3);const g=CX.createRadialGradient(sx,sy,0,sx,sy,TL*0.75);g.addColorStop(0,`rgba(200,60,50,${0.35*pu})`);g.addColorStop(1,'transparent');CX.fillStyle=g;CX.beginPath();CX.arc(sx,sy,TL*0.75,0,Math.PI*2);CX.fill();}
