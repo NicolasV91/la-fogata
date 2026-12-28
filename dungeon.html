@@ -494,7 +494,7 @@ body.fr-on .ab-slot:hover{filter:brightness(1.3);}
       <summary>⌨ Ver controles</summary>
       <div class="kgrid">
         <span><kbd>WASD</kbd><kbd>↑↓←→</kbd> Moverse / atacar</span>
-        <span><kbd>Espacio</kbd> Esperar (½ sangrado)</span>
+        <span><kbd>Espacio</kbd> Esperar (sin hambre, ½ sangrado)</span>
         <span><kbd>Q</kbd> Habilidad</span>
         <span><kbd>E</kbd> 2ª habilidad</span>
         <span><kbd>1</kbd>–<kbd>5</kbd> Barra de cartas</span>
@@ -502,6 +502,7 @@ body.fr-on .ab-slot:hover{filter:brightness(1.3);}
         <span><kbd>F</kbd> Usar objeto</span>
         <span><kbd>X</kbd> Cambiar objeto</span>
         <span><kbd>B</kbd> Buscar secretos</span>
+        <span><kbd>T</kbd> Rescoldo: quedate / seguime</span>
         <span><kbd>C</kbd> Cerrar puerta</span>
         <span><kbd>I</kbd> Inventario</span>
         <span><kbd>TAB</kbd> Inventario + stats</span>
@@ -785,7 +786,7 @@ body.fr-on .ab-slot:hover{filter:brightness(1.3);}
 <div id="tc" aria-hidden="true">
   <div class="tc-pad">
     <span></span><button class="tcb" data-k="ArrowUp" data-hold="1">▲</button><span></span>
-    <button class="tcb" data-k="ArrowLeft" data-hold="1">◀</button><button class="tcb sq" data-k="Space" title="Esperar un turno (reduce el sangrado a la mitad)"><small style="margin:0;font-size:11px;opacity:1">⏳</small></button><button class="tcb" data-k="ArrowRight" data-hold="1">▶</button>
+    <button class="tcb" data-k="ArrowLeft" data-hold="1">◀</button><button class="tcb sq" data-k="Space" title="Esperar un turno (sin hambre, reduce el sangrado a la mitad)"><small style="margin:0;font-size:11px;opacity:1">⏳</small></button><button class="tcb" data-k="ArrowRight" data-hold="1">▶</button>
     <span></span><button class="tcb" data-k="ArrowDown" data-hold="1">▼</button><span></span>
   </div>
   <div class="tc-act">
@@ -809,6 +810,7 @@ body.fr-on .ab-slot:hover{filter:brightness(1.3);}
   <button class="tcb" data-k="KeyH" data-close="1">🃏<small>mazo cartas</small></button>
   <button class="tcb" data-k="KeyV" data-close="1">🎴<small>reordenar</small></button>
   <button class="tcb" data-k="KeyL" data-close="1">📜<small>mensajes</small></button>
+  <button class="tcb" data-k="KeyT" data-close="1">🤖<small>Rescoldo</small></button>
   <div class="sec">BARRA DE CARTAS</div>
   <button class="tcb" data-k="Digit1" data-close="1">1</button><button class="tcb" data-k="Digit2" data-close="1">2</button><button class="tcb" data-k="Digit3" data-close="1">3</button><button class="tcb" data-k="Digit4" data-close="1">4</button>
   <button class="tcb" data-k="Digit5" data-close="1">5</button>
@@ -1412,6 +1414,7 @@ const STAFF_CREPUSCULO_MIN_FLOOR=19,STAFF_CREPUSCULO_CHANCE=0.04;
 const WAND_MIN_FLOOR=8,WAND_GROUND_CHANCE=0.035,WAND_CHEST_CHANCE=0.028;
 // Puertas Secretas + Buscar (spec v1.1, jul 2026)
 const SECRET_ROOM_MIN_FLOOR=4,SECRET_ROOM_CHANCE=0.35,SECRET_PASSAGE_CHANCE=0.30;
+const ATTACK_HUNGER_EXTRA=1; // (dic 2026) un turno de ataque (cuerpo a cuerpo, disparo o poción de fuego) gasta 2 de hambre en total: 1 del turno + 1 de energía
 const SEARCH_MAX_SPOT=3,SEARCH_HUNGER_EXTRA=4; // límite de búsquedas seguidas en la misma casilla; hambre extra por búsqueda (total 5 = 5 turnos de comida)
 const SEARCH_CHANCE=0.35; // por secreto adyacente (puerta O trampa), por cada tecla B
 // Laberintos & Cuartos Oscuros (spec v1.1, jul 2026)
@@ -2262,17 +2265,21 @@ const BESTIARY_INFO={
   golem_acero:{range:'Guardián del Sello · Zona 5',threat:5,flavor:'Acero pulido hasta ser espejo. Lo último que ven los ladrones es su propio reflejo.'},
   golem_piedra:{range:'Piso 24 (Mini Boss)',threat:4,flavor:'Forjado, no nacido. Cada golpe que recibe lo acerca a estallar.'},
   tirano_mirada:{range:'Piso 30 (Mini Boss)',threat:5,flavor:'Un solo ojo central, y sin embargo ve todo lo que temés.'},
-  dragon_dorado:{range:'Piso 32',threat:5,flavor:'Guardián final de Grimhollow. Su aliento no perdona errores.'}
+  dragon_dorado:{range:'Piso 32',threat:5,flavor:'Guardián final de Grimhollow. Su aliento no perdona errores.'},
+  rescoldo:{range:'Piso 24 (compañero)',threat:0,flavor:'Lo último que queda del fuego de la Fragua Sepultada: el herrero que mantuvo encendida la forja. Casi no habla; cuando lo hace, siempre es sobre el fuego.'}
 };
 // Qué HACE cada criatura (se muestra en el Bestiario al derrotarla). Solo habilidades — nunca vida, daño ni números.
-const BEST_ABILITY={"anguila": "Nada solo en el agua: bajo la superficie no se la ve venir.","gusano_excavador": "Surge de la tierra para custodiar lo que esconde.","caballero_piedra": "Una estatua animada: no siente ni teme, solo defiende lo suyo.","reflejo_escarcha": "Imita tu forma desde el espejo. No tiene mente: solo ataca.","ratag": "Sin habilidades: pelea cuerpo a cuerpo.","emu": "Sin habilidades: pelea cuerpo a cuerpo.","kobold": "Sin habilidades: pelea cuerpo a cuerpo.","goblin": "Sin habilidades: pelea cuerpo a cuerpo.","esqueleto": "Muerto viviente: sin habilidades especiales.","cascabel": "Su mordida te drena Fuerza.","hobgoblin": "Sin habilidades: pelea cuerpo a cuerpo.","zombi": "Muerto viviente: sin habilidades especiales.","gnoll": "Sin habilidades: pelea cuerpo a cuerpo.","duende": "Te roba oro al golpearte.","orco": "Sin habilidades: pelea cuerpo a cuerpo.","direwolf": "Sus mordidas te hacen sangrar.","aquator": "Su toque oxida tu armadura.","espectro": "Incorpóreo y volador: atraviesa lo que lo rodea.","ojo": "Su mirada te paraliza al golpear.","hielo": "Su toque te congela.","ogro": "Enorme, golpea con mucha fuerza.","oso_polar": "Sus zarpazos te hacen sangrar.","centauro": "Enorme: golpea con fuerza.","ninfa": "Te roba un encantamiento y es muy esquiva.","troll": "Enorme y de vitalidad excepcional.","vampiro": "Criatura de la noche de vitalidad excepcional.","medusa": "Su mirada te confunde.","lich": "Lanza hechizos a distancia, levanta muertos y huye si lo hieren de gravedad.","grifo": "Vuela, se regenera y sus garras te hacen sangrar.","jabberwock": "Casi siempre duerme. Si despierta, sus heridas sangran mucho y no puede ser desterrado.","urvile": "Una mole enorme que golpea con furia.","sapo_gigante": "Su mordida puede envenenarte.","grick": "Se oculta y te embosca antes de que lo veas.","sanguijuela": "Se te pega al cuerpo y no te suelta mientras te va drenando.","lagarto_hombre": "Sus golpes pueden empujarte hacia atrás.","armadura_animada": "Su placa absorbe buena parte de tus primeros golpes.","automata_hierro": "Sin mente: avanza sin miedo ni dudas.","enano_corrupto": "Ataca dos veces seguidas.","aracnido": "Lanza telarañas a distancia que te inmovilizan, y su mordida envenena.","trasgo_chaman": "Lanza hechizos a distancia.","troglodita": "Su hedor te debilita (reduce tu Fuerza un rato).","ahogado": "Muerto viviente que explota al morir.","bullywug": "Lanza hechizos a distancia.","hidra_pantano": "Se regenera salvo que la hieras con golpes fuertes.","momia_helada": "Sus golpes pueden maldecirte.","arana_viuda": "Lanza telarañas a distancia que te inmovilizan, y su veneno es más concentrado.","yeti": "Su rugido puede congelarte de miedo.","elemental_hielo": "Lanza hielo a distancia.","espiritu_forja": "Lanza fuego a distancia que puede dejarte ardiendo.","herrero_maldito": "Sus golpes pueden maldecir tu arma.","monstruo_oxido": "Su toque corroe tu equipo y debilita tus golpes.","elemental_fuego": "Lanza fuego a distancia y su aura te quema.","aparicion_arcana": "Incorpórea y voladora; lanza hechizos y esquiva muchos ataques.","naga_ruinas": "Escupe veneno a distancia.","guardian_runas": "Devuelve parte de lo que le hacés.","horror_corrosivo": "Su toque corroe tu equipo con fuerza.","nigromante": "Lanza hechizos a distancia y levanta muertos.","rey_goblin": "Convoca goblins para que peleen a su lado.","bruja_verde": "Crea señuelos de sí misma y te maldice a distancia.","caballero_muerte": "Sus golpes pueden llenarte de miedo.","golem_arcilla": "Sin mente: solo avanza y golpea.","golem_turba": "Sin mente: solo avanza y golpea.","golem_hielo": "Sin mente: solo avanza y golpea.","golem_hierro": "Sin mente: solo avanza y golpea.","golem_acero": "Sin mente: solo avanza y golpea.","golem_piedra": "Acumula calor con cada golpe que recibe y estalla al sobrecargarse.","tirano_mirada": "Dispara rayos de distinto tipo desde lejos.","mimic": "Se hace pasar por un cofre y te ataca al abrirlo.","dragon_dorado": "Su aliento de fuego te alcanza desde lejos, y cambia de fase al caer herido."};
+const BEST_ABILITY={"anguila": "Nada solo en el agua: bajo la superficie no se la ve venir.","gusano_excavador": "Surge de la tierra para custodiar lo que esconde.","caballero_piedra": "Una estatua animada: no siente ni teme, solo defiende lo suyo.","reflejo_escarcha": "Imita tu forma desde el espejo. No tiene mente: solo ataca.","ratag": "Sin habilidades: pelea cuerpo a cuerpo.","emu": "Sin habilidades: pelea cuerpo a cuerpo.","kobold": "Sin habilidades: pelea cuerpo a cuerpo.","goblin": "Sin habilidades: pelea cuerpo a cuerpo.","esqueleto": "Muerto viviente: sin habilidades especiales.","cascabel": "Su mordida te drena Fuerza.","hobgoblin": "Sin habilidades: pelea cuerpo a cuerpo.","zombi": "Muerto viviente: sin habilidades especiales.","gnoll": "Sin habilidades: pelea cuerpo a cuerpo.","duende": "Te roba oro al golpearte.","orco": "Sin habilidades: pelea cuerpo a cuerpo.","direwolf": "Sus mordidas te hacen sangrar.","aquator": "Su toque oxida tu armadura.","espectro": "Incorpóreo y volador: atraviesa lo que lo rodea.","ojo": "Su mirada te paraliza al golpear.","hielo": "Su toque te congela.","ogro": "Enorme, golpea con mucha fuerza.","oso_polar": "Sus zarpazos te hacen sangrar.","centauro": "Enorme: golpea con fuerza.","ninfa": "Te roba un encantamiento y es muy esquiva.","troll": "Enorme y de vitalidad excepcional.","vampiro": "Criatura de la noche de vitalidad excepcional.","medusa": "Su mirada te confunde.","lich": "Lanza hechizos a distancia, levanta muertos y huye si lo hieren de gravedad.","grifo": "Vuela, se regenera y sus garras te hacen sangrar.","jabberwock": "Casi siempre duerme. Si despierta, sus heridas sangran mucho y no puede ser desterrado.","urvile": "Una mole enorme que golpea con furia.","sapo_gigante": "Su mordida puede envenenarte.","grick": "Se oculta y te embosca antes de que lo veas.","sanguijuela": "Se te pega al cuerpo y no te suelta mientras te va drenando.","lagarto_hombre": "Sus golpes pueden empujarte hacia atrás.","armadura_animada": "Su placa absorbe buena parte de tus primeros golpes.","automata_hierro": "Sin mente: avanza sin miedo ni dudas.","enano_corrupto": "Ataca dos veces seguidas.","aracnido": "Lanza telarañas a distancia que te inmovilizan, y su mordida envenena.","trasgo_chaman": "Lanza hechizos a distancia.","troglodita": "Su hedor te debilita (reduce tu Fuerza un rato).","ahogado": "Muerto viviente que explota al morir.","bullywug": "Lanza hechizos a distancia.","hidra_pantano": "Se regenera salvo que la hieras con golpes fuertes.","momia_helada": "Sus golpes pueden maldecirte.","arana_viuda": "Lanza telarañas a distancia que te inmovilizan, y su veneno es más concentrado.","yeti": "Su rugido puede congelarte de miedo.","elemental_hielo": "Lanza hielo a distancia.","espiritu_forja": "Lanza fuego a distancia que puede dejarte ardiendo.","herrero_maldito": "Sus golpes pueden maldecir tu arma.","monstruo_oxido": "Su toque corroe tu equipo y debilita tus golpes.","elemental_fuego": "Lanza fuego a distancia y su aura te quema.","aparicion_arcana": "Incorpórea y voladora; lanza hechizos y esquiva muchos ataques.","naga_ruinas": "Escupe veneno a distancia.","guardian_runas": "Devuelve parte de lo que le hacés.","horror_corrosivo": "Su toque corroe tu equipo con fuerza.","nigromante": "Lanza hechizos a distancia y levanta muertos.","rey_goblin": "Convoca goblins para que peleen a su lado.","bruja_verde": "Crea señuelos de sí misma y te maldice a distancia.","caballero_muerte": "Sus golpes pueden llenarte de miedo.","golem_arcilla": "Sin mente: solo avanza y golpea.","golem_turba": "Sin mente: solo avanza y golpea.","golem_hielo": "Sin mente: solo avanza y golpea.","golem_hierro": "Sin mente: solo avanza y golpea.","golem_acero": "Sin mente: solo avanza y golpea.","golem_piedra": "Acumula calor con cada golpe que recibe y estalla al sobrecargarse.","tirano_mirada": "Dispara rayos de distinto tipo desde lejos.","mimic": "Se hace pasar por un cofre y te ataca al abrirlo.","dragon_dorado": "Su aliento de fuego te alcanza desde lejos, y cambia de fase al caer herido.","rescoldo": "Te sigue entre pisos y pelea a tu lado; los enemigos lo eligen como blanco. Se repliega cuando está muy herido y se repara con un Kit, la fogata o curas de Clérigo."};
 const ITEM_INFO={
   gold:{n:'Oro',ic:'iGold',desc:'El botín universal — puntaje, y moneda real para el Mercader.'},
   potion:{n:'Poción de Vida',ic:'iPotion',desc:'Restaura salud al instante.'},
   mpotion:{n:'Poción de Maná',ic:'iMPotion',desc:'Recarga el poder arcano — solo útil para quien lo posee.'},
   firepotion:{n:'Poción de Fuego',ic:'iFirePotion',desc:'No se bebe. Se arroja al enemigo con el objeto rápido (F).'},
   parapotion:{n:'Poción Paralizante',ic:'iParaPotion',desc:'El enemigo la sufre, no vos. Se arroja con el objeto rápido (F).'},
-  food:{n:'Ración de Viaje',ic:'iFood',desc:'Contra el hambre no hay hechizo que la reemplace.'},
+  manzana:{n:'Manzana',ic:'iManzana',desc:'Una fruta cualquiera: un bocado de hambre menos (+100). Se guarda en la mochila.'},
+  pan:{n:'Pan',ic:'iPan',desc:'Un pan duro pero honesto (+70). Se guarda en la mochila.'},
+  pollo:{n:'Pollo asado',ic:'iPollo',desc:'Un buen trozo de carne (+250). Se guarda en la mochila.'},
+  racion:{n:'Ración de Viaje',ic:'iRacion',desc:'Solo la vende el Mercader (+500). Contra el hambre no hay hechizo que la reemplace.'},
   weapon:{n:'Arma',ic:'iWeapon',desc:'Determina tu daño cuerpo a cuerpo.'},
   armor:{n:'Armadura',ic:'iArmor',desc:'Tu defensa principal contra los golpes.'},
   helmet:{n:'Casco',ic:'iHelmet',desc:'Protección adicional para la cabeza.'},
@@ -2388,7 +2395,7 @@ const TEXTS={
   SAVE_OUTDATED:'Tu partida es de una versión anterior del juego (el mapa cambió de tamaño) — hay que empezar de nuevo.',
   ENTER_DUNGEON:'✦ Entrás a la mazmorra de Grimhollow.',
   ENTER_DUNGEON_HINT1:'Busca el Grial y el Orbe... y escapá con vida a la superficie.',
-  ENTER_DUNGEON_HINT2:'F=Usar objeto · X=Cambiar objeto · Q=Habilidad · R=Distancia · B=Buscar · Espacio=Esperar (½ sangrado) · C=Cerrar puerta · I=Inventario',
+  ENTER_DUNGEON_HINT2:'F=Usar objeto · X=Cambiar objeto · Q=Habilidad · R=Distancia · B=Buscar · Espacio=Esperar (sin hambre, ½ sangrado) · C=Cerrar puerta · I=Inventario',
   STAIR_SOUTH_ONLY:'⛰ Los escalones están del lado sur: rodeá y entrá subiendo desde abajo.',
   START_SURFACE1:'🌲 Despertás en el claro del bosque, a salvo. Acá nadie te ataca: prepará tu viaje.',
   START_SURFACE2:'Visitá las tiendas, el baúl y el Excelsior Transporter. La entrada de Grimhollow está al sur, entre los dos pilares.',
@@ -2451,7 +2458,7 @@ const TEXTS={
   NOT_ENOUGH_GOLD:'No tenés suficiente oro.',
   SHOP_SOLD_OUT:'El Mercader ya no tiene más de eso para vos hoy.',
   BUY_POTION:'Comprás una Poción de Vida.',
-  BUY_FOOD:'Comprás una Ración de Viaje.',
+  BUY_FOOD:'Comprás una Ración de Viaje (+500 de hambre). Va a tu mochila: X la elige, F la come.',
   BUY_MANA_POTION:'Comprás una Poción de Maná (N para usarla).',
   BUY_FIRE_POTION:'Comprás una Poción de Fuego.',
   BUY_PARA_POTION:'Comprás una Poción Paralizante.',
@@ -2815,7 +2822,6 @@ const TEXTS={
   SEARCH_FOUND_DOOR:(n)=>(n>1?`🔍 ¡Encontrás ${n} puertas secretas!`:'🔍 ¡Encontrás una puerta secreta!'),
   SEARCH_FOUND_TRAP:(n)=>(n>1?`🔍 ¡Encontrás ${n} trampas ocultas!`:'🔍 ¡Encontrás una trampa oculta!'),
   SEARCH_FOUND_BOTH:(nd,nt)=>(`🔍 ¡Encontrás una puerta secreta y una trampa oculta!`),
-  SEARCH_ENEMIES:'🔍 No podés concentrarte con enemigos cerca. (Espacio = esperar un turno)',
   SEARCH_SPOT_DONE:'🔍 Ya revisaste a fondo este lugar. Movete para buscar en otro.',
   SEARCH_NOTHING:'🔍 Buscás, pero no encontrás nada por acá.',
   TELL_SECRET_ROOM:'❈ Una corriente de aire frío se filtra por algún lado...',
@@ -3464,8 +3470,7 @@ function genMazeFloor(fi){
   for(let i=0;i<goldN;i++){const avail=freeFt();if(!avail.length)break;const p=avail[rnd(avail.length)];items.push({x:p.x,y:p.y,type:'gold',value:Math.max(1,Math.round((5+rnd(12+fi*8))*GOLD_MULT))});}
   const potN=1+rnd(2);
   for(let i=0;i<potN;i++){const avail=freeFt();if(!avail.length)break;const p=avail[rnd(avail.length)];items.push({x:p.x,y:p.y,type:'potion'});}
-  const foodN=1+rnd(2);
-  for(let i=0;i<foodN;i++){const avail=freeFt();if(!avail.length)break;const p=avail[rnd(avail.length)];items.push({x:p.x,y:p.y,type:'food'});}
+  genFoodList(fi).forEach(ft2=>{const avail=freeFt();if(!avail.length)return;const p=avail[rnd(avail.length)];items.push({x:p.x,y:p.y,type:ft2});}); // medidor de nutrición por zona (ver COMIDA Y MOCHILA)
   if(fi>=1){
     const avail=freeFt();
     if(avail.length){
@@ -4043,11 +4048,13 @@ function genFloor(fi){
   }
   // Food rations (hunger system) — bajamos de avg 2.22 a avg 1.89 (simulado), para que el
   // costo de hambre de curar tenga más mordida real y no se compense tan fácil.
-  for(let i=0;i<1+rnd(3);i++){
-    const p=ft[rnd(ft.length)];
-    if(cells[p.y][p.x].t===T.FLOOR&&!items.some(it=>it.x===p.x&&it.y===p.y))
-      items.push({x:p.x,y:p.y,type:'food'});
-  }
+  // (dic 2026) Ahora por MEDIDOR de nutrición según la zona (genFoodList): Manzana/Pan +100 y Pollo +250; la Ración solo la vende el Mercader.
+  genFoodList(fi).forEach(ft2=>{
+    for(let tries=0;tries<12;tries++){
+      const p=ft[rnd(ft.length)];
+      if(cells[p.y][p.x].t===T.FLOOR&&!items.some(it=>it.x===p.x&&it.y===p.y)){items.push({x:p.x,y:p.y,type:ft2});break;}
+    }
+  });
   // Weapons (found on floor in deeper floors)
   if(fi>=1){
     for(let i=0;i<1+rnd(2);i++){
@@ -4481,6 +4488,8 @@ function placePlayer(fi,entry){
   updateFOV();
   pl.egidaReady=false;if(!pl.egidaSeen)pl.egidaSeen={};if(!pl.egidaSeen[fi]){pl.egidaSeen[fi]=true;pl.egidaReady=true;} // Égida del Primer Golpe: solo la PRIMERA llegada a cada piso
   pl.maxFloor=Math.max(pl.maxFloor||1,fi+1); // registro para el Excelsior Transporter
+  rescPlace(); // Rescoldo aparece junto al jugador en cualquier entrada a un piso
+  pl._enSnap={fi:cur,v:enemyHpSum()}; // base para detectar el primer ataque del piso (gasto de hambre por atacar)
   // Clérigo — reset de contadores "por piso" (Plegaria Eficiente, Fe Compartida) y
   // Renacer del Alba (Comunión, nivel 12): al entrar a CUALQUIER piso nuevo (subir o
   // bajar), si no estás en el tope de Poder Sagrado, +1.
@@ -4713,7 +4722,8 @@ const EVENT_DEFS={
   nido:{n:'Nido de ratas',ico:'🐀',impl:true}, hueco:{n:'Hueco del Gusano',ico:'🕳',impl:true}, idolo:{n:'Ídolo goblin',ico:'👺',impl:true},
   puente:{n:'Puente que cruje',ico:'🌉',impl:true}, hongos:{n:'Hongos luminosos',ico:'🍄',impl:true}, marea:{n:'Marea creciente',ico:'🌊',impl:true,onlyFloors:[7,8]},
   cripta:{n:'Cripta que se abre',ico:'🪦',impl:true}, estanque:{n:'Estanque helado',ico:'🧊',impl:true}, espejoE:{n:'Espejo de escarcha',ico:'🪞',impl:true}, ventisca:{n:'Ventisca',ico:'❄',impl:true,onlyFloors:[13,16,17]},
-  circulo:{n:'Círculo rúnico',ico:'🔵',impl:true}, runas:{n:'Altar de runas',ico:'🔷',impl:true}, almas:{n:'Espejo de las almas',ico:'👻',impl:true}
+  circulo:{n:'Círculo rúnico',ico:'🔵',impl:true}, runas:{n:'Altar de runas',ico:'🔷',impl:true}, almas:{n:'Espejo de las almas',ico:'👻',impl:true},
+  resc_torso:{n:'Torso de autómata',ico:'🤖',impl:true}, resc_visor:{n:'Visor de Rescoldo',ico:'🔧',impl:true}, resc_brazo:{n:'Brazo de martillo',ico:'🔧',impl:true}, resc_pierna:{n:'Pierna de pistón',ico:'🔧',impl:true}, resc_nucleo:{n:'Núcleo de Rescoldo',ico:'🔸',impl:true}
 };
 let _errZone=null; // zona (3-5) elegida al repartir al Mercader errante: así no se amontona en la zona 5
 let _cadZone=null; // zona elegida al repartir (uniforme entre las zonas posibles), para que cada NPC aparezca parejo
@@ -4853,7 +4863,7 @@ function openEventChest(fl,cell){
   let any=false;for(let i=0;i<(c.rolls||1);i++){if(rollChestLoot(fl,cell))any=true;}
   if(!any){msg(TEXTS.CHEST_EMPTY);flash=200;flashCol='#806040';}
   sealChestTile(fl,cell,pl.x,pl.y);
-  if(c.food){pl.food=(pl.food||0)+c.food;msg('🍖 Entre la paja hay una Ración de Viaje.');}
+  if(c.food){if(addFood('pollo'))msg('🍗 Entre la paja hay un Pollo asado. Va a tu mochila.');else{pl.hunger=Math.min(pl.maxHunger,pl.hunger+250);msg('🍗 Entre la paja hay un Pollo asado: lo comés ahí mismo (mochila llena).');}}
   cell.evChest=null;
   if(ev){
     ev.opens=(ev.opens||0)+1;
@@ -5137,6 +5147,7 @@ function placeEvents(){
     fl.events.push({id:d.id,x:spot.x,y:spot.y,roomIdx:spot.roomIdx,used:false});
   });
   later.forEach(d=>{if(placeCadaver(floors[d.floor-1],d.floor-1))return;const z=sealZoneIdx(d.floor-1);const alt=EVENT_FLOORS[z+1]?EVENT_FLOORS[z+1].map(f=>f-1).filter(f=>f!==d.floor-1&&cadaverFloorOK(f)&&(floors[f].events||[]).length<EVENT_MAX_PER_FLOOR):[];for(let i=alt.length-1;i>0;i--){const j=rnd(i+1);[alt[i],alt[j]]=[alt[j],alt[i]];}for(const f of alt)if(placeCadaver(floors[f],f))return;});
+  placeRescoldo(); // Etapa 3i: torso y piezas de Rescoldo (pisos 19, 21, 22, 23) + Kits sueltos
 }
 function eventAt(fl,x,y){return (fl.events||[]).find(e=>e.x===x&&e.y===y);}
 // ── Diálogo de elección genérico (reutiliza el estilo de la tienda) ──
@@ -6180,6 +6191,7 @@ function eventBfsDist(fl,x0,y0,maxD){
 function spawnEventEnemy(fl,type,x,y){const E=ET[type];const e={x,y,type,hp:E.hp,maxHp:E.hp,alive:true,asleep:false,hidden:false,frozen:0,paralyzed:0};fl.enemies.push(e);return e;}
 function fogataRest(fl,ev,heal){
   ev.used=true;
+  rescFogataHeal(); // Rescoldo se repara por completo junto al fuego
   const arriveAt=Math.random()<FOGATA_AMBUSH?5+rnd(20):-1;
   const per=heal/FOGATA_TURNS;let acc=0,cut=false;
   msg('🔥 Te sentás junto al fuego y cerrás los ojos...');
@@ -6203,7 +6215,9 @@ function fogataRest(fl,ev,heal){
 }
 EVENT_HANDLERS.fogata=function(fl,ev){
   if(ev.used){msg('🔥 Las brasas ya se apagaron.');return true;}
-  if(pl.hp>=pl.maxHp){msg('🔥 Una fogata abandonada. Estás en perfecto estado: no necesitás descansar ahora.');return true;}
+  if(pl.hp>=pl.maxHp){
+    if(rescActive()&&pl.resc.hp<pl.resc.maxHp&&dist2(pl.resc,pl)<=4){ev.used=true;msg('🔥 Una fogata abandonada. Vos estás bien, pero Rescoldo se acerca a las brasas…');rescFogataHeal();return true;}
+    msg('🔥 Una fogata abandonada. Estás en perfecto estado: no necesitás descansar ahora.');return true;}
   const heal=Math.max(1,Math.round(pl.maxHp*FOGATA_HEAL_PCT*runaCuraMul()));
   openEventDialog({title:'🔥 FOGATA ABANDONADA',sub:'Brasas todavía tibias entre las piedras.',
     text:`Descansar ${FOGATA_TURNS} turnos recupera hasta <strong style="color:#60e060">${heal} HP</strong> (40% de tu máximo). El hambre sigue corriendo (~${FOGATA_HUNGER_EXTRA+FOGATA_TURNS} de 1.500). Existe un 25% de que algo se acerque y corte el descanso. Una sola vez.`,
@@ -6904,6 +6918,364 @@ function drawTraveler(sx,sy,ev,vis){
   CX.restore();
 }
 
+// ═════════════════════════════════════════════════════════════════════
+// RESCOLDO — compañero autómata de la Fragua (Zona 4) — Etapa 3i (dic 2026)
+// Spec: claude/Diseno_Rescoldo.md. Decisiones del Director (27 dic 2026): torso portátil (se arma
+// al juntar torso + 3 piezas + Núcleo de Baszek, donde estés), −30% de daño recibido, 50% de XP en
+// sus bajas, las curas del Clérigo también lo curan (mitad). Estado en pl.resc (se guarda solo).
+// ═════════════════════════════════════════════════════════════════════
+let RESC_HP=450,RESC_DMG_RED=0.45,RESC_AGGRO=0.65,RESC_DMG_BASE=40,RESC_KIT_HEAL=120; // ajustables (afinados por simulación)
+const RESC_LEASH=6,RESC_TELE=12,RESC_STUCK=5;
+const RESC_RETREAT=0.25,RESC_RESUME=0.40,RESC_REGEN_TURNS=6,RESC_XP_SHARE=0.5,RESC_SAY_CD=15;
+const RESC_PIECES=[
+  {k:'visor',id:'resc_visor',n:'Visor',fi:20,guard:['automata_hierro','automata_hierro'],minD:30},
+  {k:'brazo',id:'resc_brazo',n:'Brazo de martillo',fi:21,guard:['herrero_maldito','espiritu_forja'],minD:30},
+  {k:'pierna',id:'resc_pierna',n:'Pierna de pistón',fi:22,guard:['monstruo_oxido','monstruo_oxido'],minD:30}];
+const RESC_TORSO_FI=18,RESC_KIT_FLOORS=[18,31],RESC_KIT_CHANCE=0.5;
+const RESC_GREET=['«crrk…»','«tic-tic…»','«fshhh.»','Rescoldo mira alrededor.','Rescoldo se acomoda la placa.'];
+function rescState(){
+  if(!pl.resc)pl.resc={isResc:true,torso:false,pieces:{visor:false,brazo:false,pierna:false},nucleo:false,built:false,dead:false,
+    hp:RESC_HP,maxHp:RESC_HP,x:0,y:0,order:'seguir',retreat:false,kills:{},visited:{},turns:0,sayAt:-99,stuck:0,al:{},lastFloor:-1};
+  return pl.resc;
+}
+function rescActive(){const R=pl&&pl.resc;return !!(R&&R.built&&!R.dead&&cur!==SURFACE&&floors[cur]&&!floors[cur].isSurface);}
+function rescTargetable(){return rescActive()&&!pl.resc.retreat;}
+function rescPiecesHave(){const R=rescState();return (R.pieces.visor?1:0)+(R.pieces.brazo?1:0)+(R.pieces.pierna?1:0)+(R.nucleo?1:0);}
+function rescSay(force){
+  const R=rescState();if(!force&&(R.turns-R.sayAt)<RESC_SAY_CD)return;
+  R.sayAt=R.turns;msg('🤖 '+RESC_GREET[rnd(RESC_GREET.length)]);
+}
+// ── colocación junto al jugador (escalera, caída, círculo, carga) ──
+function rescFreeNear(fl,x0,y0,maxD){
+  const ok=(x,y)=>{const c=fl.cells[y]?.[x];
+    return c&&!tileBlocked(c,fl)&&(c.t===T.FLOOR)&&!c.prop&&!(x===pl.x&&y===pl.y)&&!fl.enemies.some(e=>e.alive&&e.x===x&&e.y===y);};
+  const c=eventBfsDist(fl,x0,y0,maxD||4).filter(c=>ok(c.x,c.y));
+  return c.length?c[0]:null;
+}
+function rescPlace(){
+  if(!rescActive())return;
+  const R=pl.resc,fl=floors[cur];
+  const spot=rescFreeNear(fl,pl.x,pl.y,5)||rescFreeNear(fl,pl.x,pl.y,12);
+  if(spot){R.x=spot.x;R.y=spot.y;}else{R.x=pl.x;R.y=pl.y;}
+  R.stuck=0;
+  if(R.lastFloor!==cur){R.lastFloor=cur;R.visited[cur]=1;rescSay(true);}
+}
+// ── ruta real (BFS 4 direcciones) hacia una casilla adyacente al objetivo ──
+function rescStepToward(fl,tx,ty,keepAway){
+  const R=pl.resc,DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
+  const passable=(x,y)=>{const c=fl.cells[y]?.[x];if(!c)return false;
+    if(c.door==='locked')return false;
+    if(c.door==='closed')return true;
+    if(c.t===T.SD||c.t===T.SU||c.t===T.EXIT||c.t===T.ENTR)return false;
+    if(tileBlocked(c,fl))return false;
+    return true;};
+  const occ=(x,y)=>fl.enemies.some(e=>e.alive&&e.x===x&&e.y===y)||(x===pl.x&&y===pl.y);
+  const goal=(x,y)=>Math.max(Math.abs(x-tx),Math.abs(y-ty))<=1&&!(x===tx&&y===ty&&!keepAway);
+  if(goal(R.x,R.y)&&!occ(R.x,R.y))return false;
+  const prev=new Map([[R.x+','+R.y,null]]),q=[[R.x,R.y]];let found=null;
+  for(let i=0;i<q.length&&!found;i++){
+    const [x,y]=q[i];if(Math.abs(x-R.x)+Math.abs(y-R.y)>22)continue;
+    for(const [dx,dy] of DIRS){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(prev.has(k))continue;
+      if(!passable(nx,ny)||occ(nx,ny))continue;prev.set(k,[x,y]);
+      if(goal(nx,ny)){found=[nx,ny];break;}q.push([nx,ny]);}
+  }
+  if(!found)return false;
+  let cx=found[0],cy=found[1];
+  for(;;){const p=prev.get(cx+','+cy);if(!p)break;if(!prev.get(p[0]+','+p[1]))break;cx=p[0];cy=p[1];}
+  const c=fl.cells[cy][cx];
+  if(c.door==='closed'){c.door='open';partDoor(cx,cy);updateFOV();return true;} // abre la puerta y gasta el turno
+  R.x=cx;R.y=cy;return true;
+}
+// ── turno de Rescoldo (después del jugador, antes de los enemigos) ──
+function rescTick(){
+  if(!rescActive())return;
+  const R=pl.resc,fl=floors[cur];
+  R.turns++;
+  if(R.x===pl.x&&R.y===pl.y)rescPlace();
+  const pct=R.hp/R.maxHp;
+  if(R.retreat&&pct>=RESC_RESUME){R.retreat=false;msg('🤖 Rescoldo se recompone y vuelve a ponerse delante.');}
+  if(!R.retreat&&pct<RESC_RETREAT){R.retreat=true;msg('🤖 Rescoldo se repliega detrás de vos, echando humo.');}
+  [0.5,0.25,0.15].forEach(th=>{
+    if(pct<th&&!R.al[th]){R.al[th]=1;msg(th===0.5?'🤖 Rescoldo está a la mitad: placas abolladas.':th===0.25?'🤖 ¡Rescoldo está muy dañado! (Kit de reparación o fogata)':'🤖 ¡Rescoldo está a punto de apagarse!');pushFloat('⚠','#ff9a40',R.x,R.y);}
+    if(pct>th+0.1)R.al[th]=0;});
+  const foes=fl.enemies.filter(e=>e.alive&&!e.hidden&&!e.isDecoy&&!e.eventEcho&&!ET[e.type].aquatic&&dist2(e,pl)<=RESC_LEASH
+    &&(fl.cells[e.y]?.[e.x]?.vis||Math.max(Math.abs(e.x-R.x),Math.abs(e.y-R.y))<=2)
+    &&!(e.asleep&&e.hp>=e.maxHp)); // no despierta lo que duerme (si el jugador ya lo hirió, sí)
+  const dR=e=>Math.max(Math.abs(e.x-R.x),Math.abs(e.y-R.y));
+  foes.sort((a,b)=>dR(a)-dR(b));
+  const dP=dist2(R,pl);
+  let acted=false;
+  if(dP>RESC_TELE||R.stuck>=RESC_STUCK){rescPlace();acted=true;}
+  if(!acted&&!R.retreat&&foes.length){
+    const t=foes[0];
+    if(dR(t)<=1){rescAttack(t);acted=true;}
+    else if(R.order!=='quedar'){acted=rescStepToward(fl,t.x,t.y);if(!acted)R.stuck++;else R.stuck=0;}
+  }
+  if(!acted&&R.order!=='quedar'&&dP>1){
+    const ok=rescStepToward(fl,pl.x,pl.y);if(ok)R.stuck=0;else if(dP>2)R.stuck++;
+  }else if(!acted&&dP<=1)R.stuck=0;
+  // regeneración fuera de combate (más rápida mientras se repliega)
+  const calm=!fl.enemies.some(e=>e.alive&&!e.asleep&&dist2(e,pl)<=8&&fl.cells[e.y]?.[e.x]?.vis);
+  if(calm&&!pl._esperando&&R.hp<R.maxHp&&R.turns%(R.retreat?3:RESC_REGEN_TURNS)===0)R.hp=Math.min(R.maxHp,R.hp+1); // Esperar no lo repara: solo regenera mientras el héroe gasta energía (moverse, atacar, buscar)
+  if(pl.hp/pl.maxHp<0.3)rescSay(false);
+}
+function rescAttack(t){
+  const R=pl.resc,E=ET[t.type];
+  let dmg=Math.max(1,RESC_DMG_BASE+r6()-Math.floor(E.dex/4));
+  t.asleep=false;
+  const protectedFoe=E.boss||E.miniBoss; // los jefes no los remata Rescoldo: se los dejás vos
+  if(protectedFoe)dmg=Math.min(dmg,Math.max(0,t.hp-1));
+  t.hp-=dmg;
+  pushBurst(t.x,t.y,'#ff9a40',12);if(dmg>0)pushFloat(`-${dmg}`,'#ffb060',t.x,t.y);
+  if(t.hp<=0)rescKill(t);
+}
+function rescKill(t){
+  const R=pl.resc,E=ET[t.type];
+  const rwM=t.rewardMul||1,rwG=rwM*rewardFloorMul('gold'),rwX=rwM*rewardFloorMul('xp');
+  t.alive=false;dropKeyOf(t);
+  pl.gold+=goldFound((rnd((t.gBase??E.g)+1)+1)*GOLD_MULT*GOLD_KILL_SCALE*rwG);
+  if(!t.eventEcho){R.kills[t.type]=(R.kills[t.type]||0)+1;}
+  const xp=Math.max(1,stochRound((t.xpBase??E.xp)*XP_KILL_SCALE*rwX*RESC_XP_SHARE));
+  gainXP(xp);unlockCreature(t.type);
+  msg(`🤖 Rescoldo derriba a ${E.n}. (+${xp} XP)`);
+}
+// ── ataques enemigos contra Rescoldo ──
+function rescHurt(dmg,srcName){
+  const R=pl.resc;
+  const d=Math.max(1,Math.round(dmg*(1-RESC_DMG_RED)));
+  R.hp-=d;pushBurst(R.x,R.y,'#ff9a40',14);pushFloat(`-${d}`,'#ff9a40',R.x,R.y);
+  msg(`🤖 ${srcName} golpea a Rescoldo por ${d}.`);
+  if(R.hp<=0)rescDie();
+}
+function enAtkResc(e){const E=ET[e.type];rescHurt(Math.max(1,Math.round((E.str+r6())*(e.guardianMul||1))),E.n);}
+function fireRangedAtResc(e,E){
+  const R=pl.resc,dmg=zoneDmg(e,typeof E.rangedDmg==='function'?E.rangedDmg():3+rnd(4));
+  pushProjectile(e.x,e.y,R.x,R.y,E.rangedCol||'#c060e0');rescHurt(dmg,E.n);
+}
+function rescRangedTarget(e,E){
+  if(!rescTargetable())return false;const R=pl.resc,d=Math.max(Math.abs(e.x-R.x),Math.abs(e.y-R.y));
+  return d>=2&&d<=(E.rangedRange||E.r)&&los(e.x,e.y,R.x,R.y,floors[cur].cells);
+}
+function rescDie(){
+  const R=pl.resc;R.dead=true;R.hp=0;
+  const fl=floors[cur];
+  pl.rescMemorial={floors:Object.keys(R.visited).length,kills:Object.values(R.kills).reduce((a,b)=>a+b,0),byType:{...R.kills},turns:R.turns,floorDied:pl.floor};
+  msg('🤖 Rescoldo se apaga despacio… «crrk». Deja su núcleo en el suelo, todavía tibio.');
+  msg(`🕯 En su memoria: ${pl.rescMemorial.floors} pisos recorridos, ${pl.rescMemorial.kills} bajas.`);
+  flash=500;flashCol='#ff9a40';pushBurst(R.x,R.y,'#ffcc80',26);
+  if(fl&&!(fl.events||[]).some(e=>e.x===R.x&&e.y===R.y))(fl.events=fl.events||[]).push({id:'resc_nucleo',x:R.x,y:R.y,roomIdx:-1,used:true});
+}
+// ── objetivo del enemigo (65% Rescoldo / 35% jugador cuando ambos están en rango) ──
+function rescPickTarget(e,rango,otherInRange){
+  if(!rescTargetable())return null;const R=pl.resc;
+  if(Math.max(Math.abs(e.x-R.x),Math.abs(e.y-R.y))>rango)return null;
+  if(!otherInRange||Math.random()<RESC_AGGRO)return R;
+  return null;
+}
+// ── Kit de reparación, orden, curas ──
+function useKit(){
+  if(!rescActive()){msg('🔧 Necesitás a Rescoldo a tu lado para usar el Kit.');return;}
+  const R=pl.resc;
+  if((pl.rescKits||0)<=0){msg('🔧 No tenés Kits de reparación.');return;}
+  if(dist2(R,pl)>2){msg('🔧 Rescoldo está muy lejos: acercate a menos de 2 casillas.');return;}
+  if(R.hp>=R.maxHp){msg('🔧 Rescoldo está en perfecto estado.');return;}
+  pl.rescKits--;const h=Math.min(RESC_KIT_HEAL,R.maxHp-R.hp);R.hp+=h;
+  pushFloat(`+${h}`,'#ffcc80',R.x,R.y);pushBurst(R.x,R.y,'#ffcc80',16);
+  msg(`🔧 Reparás a Rescoldo: +${h} HP (${R.hp}/${R.maxHp}). «crrk… tic-tic.»`);
+  endTurn();
+}
+function rescToggleOrder(){
+  if(!rescActive()){msg('🤖 No tenés a Rescoldo con vos.');return;}
+  const R=pl.resc;R.order=R.order==='quedar'?'seguir':'quedar';
+  msg(R.order==='quedar'?'🤖 Le ordenás a Rescoldo que se quede en su lugar. (T para que te siga)':'🤖 Rescoldo vuelve a seguirte.');
+}
+function rescClericHeal(h){
+  if(!rescActive())return;const R=pl.resc;
+  if(dist2(R,pl)>1||R.hp>=R.maxHp)return;
+  const x=Math.min(R.maxHp-R.hp,Math.max(1,Math.floor(h/2)));R.hp+=x;pushFloat(`+${x}`,'#ffe090',R.x,R.y);
+  msg(`🤖 La luz también alcanza a Rescoldo: +${x} HP.`);
+}
+function rescFogataHeal(){
+  if(!rescActive())return;const R=pl.resc;
+  if(dist2(R,pl)>4||R.hp>=R.maxHp)return;
+  R.hp=R.maxHp;R.retreat=false;msg('🤖 Rescoldo se calienta junto al fuego: queda como nuevo. «fshhh.»');
+}
+// ── la misión: torso, piezas, Núcleo, armado ──
+function rescCheckBuild(){
+  const R=rescState();
+  if(R.built||!R.torso||!R.pieces.visor||!R.pieces.brazo||!R.pieces.pierna||!R.nucleo)return;
+  R.built=true;R.hp=R.maxHp=RESC_HP;R.order='seguir';R.retreat=false;R.lastFloor=-1;
+  unlockCreature('rescoldo');
+  msg('🔥 Armás a Rescoldo: visor, brazo, pierna… y el Núcleo de brasa en el pecho.');
+  msg('🤖 El hueco del pecho se enciende. Rescoldo se levanta: «La forja… sigue encendida.»');
+  flash=700;flashCol='#ff9a40';pushBurst(pl.x,pl.y,'#ffcc80',30);
+  rescPlace();
+}
+EVENT_HANDLERS.resc_torso=function(fl,ev){
+  if(ev.used)return false;const R=rescState();
+  ev.used=true;R.torso=true;
+  msg('🤖 Un torso de hierro ennegrecido, con un hueco en el pecho todavía tibio. Sin visor, sin un brazo, sin una pierna… y sin corazón.');
+  msg('🧰 Te lo cargás: pesa lo justo. Faltan el Visor (piso 21), el Brazo de martillo (22), la Pierna de pistón (23) y su Núcleo de brasa. (Rescoldo '+rescPiecesHave()+'/4)');
+  flash=300;flashCol='#ff9a40';rescCheckBuild();return true;
+};
+RESC_PIECES.forEach(P=>{
+  EVENT_HANDLERS[P.id]=function(fl,ev){
+    if(ev.used)return false;const R=rescState();
+    ev.used=true;R.pieces[P.k]=true;
+    msg(`🔧 Recogés ${P.n}. ${R.torso?'Encaja con el torso que cargás.':'Parece parte de un autómata…'} (Rescoldo ${rescPiecesHave()}/4)`);
+    msg('«crrk…» — algo late lejos, como una brasa que responde.');
+    flash=250;flashCol='#ff9a40';rescCheckBuild();return true;
+  };
+});
+EVENT_HANDLERS.resc_nucleo=function(){return false;};
+function rescNucleoDrop(){
+  const R=rescState();if(R.nucleo)return;
+  R.nucleo=true;
+  msg('🔥 Baszek se apaga y deja caer su Núcleo de brasa: late, tibio, en tu mano. (Rescoldo '+rescPiecesHave()+'/4)');
+  flash=400;flashCol='#ff7a20';
+  if(!R.torso||!R.pieces.visor||!R.pieces.brazo||!R.pieces.pierna)msg('🤖 Para armar a Rescoldo te faltan: '+[!R.torso&&'el torso (piso 19)',!R.pieces.visor&&'el Visor (21)',!R.pieces.brazo&&'el Brazo (22)',!R.pieces.pierna&&'la Pierna (23)'].filter(Boolean).join(', ')+'.');
+  rescCheckBuild();
+}
+// ── colocación del evento en los pisos (se llama al final de placeEvents) ──
+function rescRoomCands(fl){
+  const used=new Set((fl.events||[]).map(e=>e.roomIdx));
+  const SPt=new Set([T.SD,T.SU,T.GRAIL,T.MERCH,T.ORB,T.EXIT,T.FOUNTAIN,T.WISP,T.SARCO,T.FORGE,T.TOME,T.CHEST,T.GOLDDOOR,T.SECRET]);
+  const free=(x,y)=>fl.cells[y]?.[x]?.t===T.FLOOR&&!fl.cells[y][x].prop&&!fl.items.some(i=>i.x===x&&i.y===y)&&!fl.enemies.some(e=>e.alive&&e.x===x&&e.y===y)&&!(fl.traps||[]).some(t=>t.x===x&&t.y===y)&&!(fl.events||[]).some(e=>e.x===x&&e.y===y);
+  const cands=[];
+  fl.rooms.forEach((r,ri)=>{
+    if(ri===0||r.isSecretRoom||used.has(ri))return;
+    for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)if(SPt.has(fl.cells[y]?.[x]?.t))return;
+    if(fl.items.some(i=>i.type==='sealpiece'&&i.x>=r.x&&i.x<r.x+r.w&&i.y>=r.y&&i.y<r.y+r.h))return;
+    const spots=[];for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)if(free(x,y))spots.push({x,y});
+    if(!spots.length)return;
+    const c=spots.find(s=>s.x===r.cx&&s.y===r.cy)||spots[rnd(spots.length)];
+    cands.push({x:c.x,y:c.y,roomIdx:ri});
+  });
+  return cands;
+}
+function rescDistMap(fl,x,y){const m=new Map([[x+','+y,0]]);eventBfsDist(fl,x,y,400).forEach(c=>m.set(c.x+','+c.y,c.d));return m;}
+function placeRescoldo(){
+  // Torso (piso 19): cerca de la escalera de llegada
+  {const fl=floors[RESC_TORSO_FI];if(fl&&fl.rooms){
+    const r0=fl.rooms[0],dm=rescDistMap(fl,r0.cx,r0.cy),cs=rescRoomCands(fl).map(c=>({...c,d:dm.get(c.x+','+c.y)??999}));
+    const near=cs.filter(c=>c.d<=25);const pick=near.length?near[rnd(near.length)]:cs.sort((a,b)=>a.d-b.d)[0];
+    if(pick)fl.events.push({id:'resc_torso',x:pick.x,y:pick.y,roomIdx:pick.roomIdx,used:false});
+  }}
+  // Piezas (pisos 21, 22, 23): lejos de las escaleras y de las piezas del sello
+  RESC_PIECES.forEach(P=>{
+    const fl=floors[P.fi];if(!fl||!fl.rooms)return;
+    const r0=fl.rooms[0],rl=fl.rooms[fl.rooms.length-1],d0=rescDistMap(fl,r0.cx,r0.cy),d1=rescDistMap(fl,rl.cx,rl.cy);
+    const seals=fl.items.filter(i=>i.type==='sealpiece');
+    const cs=rescRoomCands(fl).map(c=>({...c,d:Math.min(d0.get(c.x+','+c.y)??0,d1.get(c.x+','+c.y)??0),
+      sd:seals.length?Math.min(...seals.map(s=>Math.max(Math.abs(s.x-c.x),Math.abs(s.y-c.y)))):99}));
+    let good=cs.filter(c=>c.d>=P.minD&&c.sd>=14);
+    if(!good.length)good=cs.filter(c=>c.sd>=14).sort((a,b)=>b.d-a.d).slice(0,3);
+    if(!good.length)good=cs.sort((a,b)=>b.d-a.d).slice(0,3);
+    const pick=good[rnd(good.length)];if(!pick)return;
+    fl.events.push({id:P.id,x:pick.x,y:pick.y,roomIdx:pick.roomIdx,used:false});
+    // guardia temática: dormida, en la misma sala
+    const room=fl.rooms[pick.roomIdx];
+    const spots=[];for(let y=room.y;y<room.y+room.h;y++)for(let x=room.x;x<room.x+room.w;x++){
+      const c=fl.cells[y]?.[x];if(c&&c.t===T.FLOOR&&!c.prop&&!(x===pick.x&&y===pick.y)&&!fl.items.some(i=>i.x===x&&i.y===y)&&!fl.enemies.some(e=>e.alive&&e.x===x&&e.y===y)&&!(fl.traps||[]).some(t=>t.x===x&&t.y===y))spots.push({x,y});}
+    P.guard.forEach(gt=>{if(!spots.length||!ET[gt])return;const s=spots.splice(rnd(spots.length),1)[0];const e=spawnEventEnemy(fl,gt,s.x,s.y);e.asleep=true;e.rescGuard=true;});
+  });
+  // Kits de reparación sueltos (pisos 19-32)
+  for(let fi=RESC_KIT_FLOORS[0];fi<=RESC_KIT_FLOORS[1];fi++){
+    const fl=floors[fi];if(!fl||!fl.rooms||Math.random()>RESC_KIT_CHANCE)continue;
+    const cs=rescRoomCands(fl);if(!cs.length)continue;const c=cs[rnd(cs.length)];
+    fl.items.push({x:c.x,y:c.y,type:'resckit'});
+  }
+}
+// ── dibujo ──
+function dRescoldo(cx,cy,pct,tms,noBar){
+  const R=pl.resc||{},br=Math.sin(animT*1.8)*0.6,pu=0.6+0.4*Math.sin(animT*(pct<0.3?2:4));
+  const limp=pct<0.25?Math.sin(animT*3)*1.2:0;
+  CX.save();CX.translate(cx,cy);CX.scale(1.0,1.0);
+  CX.fillStyle='rgba(0,0,0,0.4)';CX.beginPath();CX.ellipse(0,13.5,9,2.7,0,0,Math.PI*2);CX.fill(); // sombra de contacto en la línea de pies (y=14), como el resto de criaturas
+  const OUT='rgba(14,8,6,.9)';
+  const lg=(x0,y0,x1,y1,a,b,c)=>{const g=CX.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,a);g.addColorStop(0.5,b);g.addColorStop(1,c);return g;};
+  const blk=(x,y,w,h,r,fill)=>{CX.beginPath();CX.moveTo(x+r,y);CX.lineTo(x+w-r,y);CX.quadraticCurveTo(x+w,y,x+w,y+r);CX.lineTo(x+w,y+h-r);CX.quadraticCurveTo(x+w,y+h,x+w-r,y+h);CX.lineTo(x+r,y+h);CX.quadraticCurveTo(x,y+h,x,y+h-r);CX.lineTo(x,y+r);CX.quadraticCurveTo(x,y,x+r,y);CX.closePath();
+    CX.fillStyle=fill;CX.fill();CX.strokeStyle=OUT;CX.lineWidth=1.1;CX.stroke();
+    CX.strokeStyle='rgba(255,255,255,.28)';CX.lineWidth=0.7;CX.beginPath();CX.moveTo(x+1,y+h-r);CX.lineTo(x+1,y+r);CX.quadraticCurveTo(x+1,y+1,x+r,y+1);CX.lineTo(x+w-r,y+1);CX.stroke();};
+  const iron=(x0,y0,x1,y1)=>lg(x0,y0,x1,y1,'#8a8f98','#4a4e57','#25282e');
+  // piernas (cojea a poca vida)
+  blk(-6.5,4+limp*0.4,5.5,10-limp*0.4,1.5,iron(-7,4,-1,14));
+  blk(1,4,5.5,10,1.5,iron(1,4,7,14));
+  // brazos: el izquierdo del lado de la luz, con el martillo
+  blk(-12,-9+br,4.4,11,1.6,iron(-12,-9,-8,2));
+  blk(8,-9+br,4.4,11,1.6,iron(8,-9,12,2));
+  CX.fillStyle='#3a2e24';CX.fillRect(-11.2,1+br,2.8,3);                         // mango
+  blk(-14,3.5+br,8,5,1.2,lg(-14,3,-6,9,'#a0a4ac','#5a5e66','#2a2c32'));          // cabeza del martillo
+  // torso
+  blk(-8,-13+br,16,18,3,iron(-8,-13,8,5));
+  // hueco del pecho con brasa
+  const gr=CX.createRadialGradient(0,-5+br,0,0,-5+br,6);gr.addColorStop(0,`rgba(255,220,140,${0.95*pu})`);gr.addColorStop(0.5,`rgba(255,120,30,${0.8*pu})`);gr.addColorStop(1,'rgba(120,30,0,0)');
+  CX.fillStyle='#120a06';CX.beginPath();CX.arc(0,-5+br,3.6,0,Math.PI*2);CX.fill();
+  CX.fillStyle=gr;CX.beginPath();CX.arc(0,-5+br,5.5,0,Math.PI*2);CX.fill();
+  // cabeza con visor
+  blk(-5.5,-21+br,11,8.5,2.4,iron(-6,-21,6,-12));
+  CX.fillStyle=`rgba(255,170,60,${0.7+0.3*pu})`;CX.fillRect(-3.8,-18.3+br,7.6,1.8);
+  // daño acumulado
+  if(pct<=0.75){CX.strokeStyle='rgba(10,6,4,.85)';CX.lineWidth=0.9;CX.beginPath();CX.moveTo(2,-11+br);CX.lineTo(5,-8+br);CX.lineTo(3.4,-6+br);CX.stroke();} // abolladura
+  if(pct<=0.5){ // placa suelta + chispas
+    CX.fillStyle='#5a5e66';CX.strokeStyle=OUT;CX.lineWidth=0.8;CX.save();CX.translate(-6,-1+br);CX.rotate(-0.5);CX.fillRect(-2.5,-1.5,5,3);CX.strokeRect(-2.5,-1.5,5,3);CX.restore();
+    if(Math.sin(animT*7)>0.6){CX.fillStyle='#ffd070';CX.fillRect(-7+Math.sin(animT*13)*2,-4+br,1.3,1.3);CX.fillRect(5,-9+br+Math.sin(animT*11)*1.5,1.1,1.1);}
+  }
+  if(pct<=0.25){CX.fillStyle='rgba(60,60,64,.45)';for(let k=0;k<3;k++){const t=((animT*0.8+k*0.33)%1);CX.beginPath();CX.arc(2+Math.sin(animT*2+k)*2,-22-t*14,1.6+t*2.4,0,Math.PI*2);CX.fill();}}
+  CX.restore();
+  if(noBar)return; // en el Bestiario: solo el sprite
+  // barra de HP
+  CX.fillStyle='rgba(0,0,0,.65)';CX.fillRect(cx-11,cy-25,22,3);
+  CX.fillStyle=pct<0.25?'#d8322a':pct<0.5?'#dc9a1e':'#ff9a40';CX.fillRect(cx-11,cy-25,22*Math.max(0,pct),3);
+  if(pl.resc.retreat){CX.font='8px serif';CX.textAlign='center';CX.fillStyle='#ffd0a0';CX.fillText('…',cx,cy-28);}
+  else if(pl.resc.order==='quedar'){CX.font='8px serif';CX.textAlign='center';CX.fillStyle='#ffd0a0';CX.fillText('⏸',cx,cy-28);}
+}
+function drawRescoldoLayer(phase,row,camX,camY){
+  if(!rescActive())return;const R=pl.resc;
+  const vx=R.x-camX,vy=R.y-camY;if(vx<0||vx>=VW||vy<0||vy>=VH)return;
+  if(!floors[cur].cells[R.y]?.[R.x]?.vis)return;
+  const ok=row!==undefined?R.y===row:phase===undefined?true:(phase===0?R.y<=pl.y:R.y>pl.y);if(!ok)return;
+  dRescoldo(vx*TL+TL/2,vy*TL+TL/2,R.hp/R.maxHp,0);
+}
+function drawRescEvent(sx,sy,ev,vis){
+  const a=ev.used?0:(vis?1:0.6);if(ev.used&&ev.id!=='resc_nucleo')return;
+  CX.save();CX.globalAlpha=ev.id==='resc_nucleo'?0.9:a;
+  const pu=0.6+0.4*Math.sin(animT*3);
+  const g=CX.createRadialGradient(sx,sy,0,sx,sy,TL*0.7);g.addColorStop(0,`rgba(255,140,40,${0.4*pu})`);g.addColorStop(1,'transparent');CX.fillStyle=g;CX.beginPath();CX.arc(sx,sy,TL*0.7,0,Math.PI*2);CX.fill();
+  CX.fillStyle='rgba(0,0,0,.35)';CX.beginPath();CX.ellipse(sx,sy+8,9,3,0,0,Math.PI*2);CX.fill();
+  const OUT='#120a06';CX.lineJoin='round';CX.lineWidth=1.2;CX.strokeStyle=OUT;
+  const fillG=()=>{const q=CX.createLinearGradient(-8,-8,8,8);q.addColorStop(0,'#8a8f98');q.addColorStop(0.5,'#4a4e57');q.addColorStop(1,'#25282e');return q;};
+  CX.translate(sx,sy+1);
+  if(ev.id==='resc_torso'){
+    CX.fillStyle=fillG();CX.beginPath();CX.moveTo(-8,-8);CX.lineTo(8,-8);CX.lineTo(7,8);CX.lineTo(-7,8);CX.closePath();CX.fill();CX.stroke();
+    CX.fillStyle='#120a06';CX.beginPath();CX.arc(0,-1,3.2,0,Math.PI*2);CX.fill();
+    CX.fillStyle=`rgba(255,120,30,${0.5*pu})`;CX.beginPath();CX.arc(0,-1,2.2,0,Math.PI*2);CX.fill();
+  }else if(ev.id==='resc_visor'){
+    CX.fillStyle=fillG();CX.fillRect(-7,-5,14,10);CX.strokeRect(-7,-5,14,10);
+    CX.fillStyle=`rgba(255,170,60,${0.6+0.4*pu})`;CX.fillRect(-5,-1.5,10,2.4);
+  }else if(ev.id==='resc_brazo'){
+    CX.fillStyle='#3a2e24';CX.fillRect(-1.5,-8,3,14);CX.strokeRect(-1.5,-8,3,14);
+    CX.fillStyle=fillG();CX.fillRect(-7,-9,14,6);CX.strokeRect(-7,-9,14,6);
+  }else if(ev.id==='resc_pierna'){
+    CX.fillStyle=fillG();CX.fillRect(-3,-9,6,14);CX.strokeRect(-3,-9,6,14);
+    CX.fillRect(-5,5,10,4);CX.strokeRect(-5,5,10,4);
+    CX.strokeStyle='rgba(255,255,255,.35)';CX.beginPath();CX.moveTo(-1.5,-7);CX.lineTo(-1.5,3);CX.stroke();
+  }else{ // núcleo apagándose
+    CX.fillStyle=`rgba(255,${120+60*pu|0},40,.9)`;CX.beginPath();CX.arc(0,0,4.5,0,Math.PI*2);CX.fill();CX.stroke();
+    CX.fillStyle='rgba(255,230,180,.8)';CX.beginPath();CX.arc(-1.4,-1.4,1.4,0,Math.PI*2);CX.fill();
+  }
+  CX.restore();
+}
+function drawKitItem(sx,sy){
+  CX.save();CX.translate(sx,sy+1);CX.lineJoin='round';CX.strokeStyle='#120a06';CX.lineWidth=1.1;
+  CX.fillStyle='rgba(0,0,0,.3)';CX.beginPath();CX.ellipse(0,7,7,2,0,0,Math.PI*2);CX.fill();
+  CX.fillStyle='#8a4a22';CX.fillRect(-7,-3,14,9);CX.strokeRect(-7,-3,14,9);
+  CX.fillStyle='#a8602c';CX.fillRect(-7,-3,14,3);
+  CX.strokeStyle='#5a5e66';CX.lineWidth=1.6;CX.beginPath();CX.moveTo(-3,-3);CX.lineTo(-3,-6);CX.lineTo(3,-6);CX.lineTo(3,-3);CX.stroke();
+  CX.fillStyle='#ffd070';CX.fillRect(-1,0,2,4);CX.fillRect(-2.5,1.2,5,1.6);
+  CX.restore();
+}
+
 function triggerEvent(fl,ev){const h=EVENT_HANDLERS[ev.id];return h?h(fl,ev):false;}
 
 function startGame(){
@@ -6969,13 +7341,14 @@ function startGame(){
     bank:[], // Baúl personal (Director, jul 2026) — vive DENTRO del save del personaje, tope 30,
     // sin persistencia entre partidas a propósito: muere el personaje, el Baúl muere con él.
     wands:[], // instancias con cargas propias (spec Varitas y Bastones v1.4) — no ocupan slot
-    hunger:1500,maxHunger:1500,food:0,firePot:0,paraPot:0,lasca:0,keys:[0,0,0,0,0], // keys: llaves de color por zona (puertas trabadas)
+    hunger:1500,maxHunger:1500,food:0,foodPack:{manzana:0,pan:0,pollo:0,racion:0},firePot:0,paraPot:0,lasca:0,keys:[0,0,0,0,0], // keys: llaves de color por zona (puertas trabadas)
     shrooms:{},shroomKnown:{},shroomMap:null,
     equippedItems:[]};
   floors=[];cur=0;msgs=[];flash=0;
   // Laberintos: 5 fijos, uno por zona (MAZE_FLOORS, Artículo XV) — ya no son random por
   // ventana, spec Expansión 32 Pisos + Salas Especiales v1.1 reemplaza el sorteo viejo.
   mazeFloors=[...MAZE_FLOORS];
+  genFoodCarry=0;
   for(let i=0;i<NF;i++)floors.push(genFloor(i));
   floors.push(genSurface()); // floors[SURFACE]
   placeEvents(); // Etapa 3a: reparte y coloca los eventos de piso implementados
@@ -7060,12 +7433,57 @@ function gainXP(xp){
 }
 
 // ── HUNGER ────────────────────────────────────────────────────────────
+// ══════════════════════════════════════════════════════════════════
+// COMIDA Y MOCHILA (dic 2026, Director — revisión de la economía de hambre)
+//   · Tamaños que se encuentran: Pan (+70), Manzana (+100), Pollo asado (+250). La Ración de Viaje (+500) SOLO la vende el Mercader.
+//   · Nada se come al pisar: va a la mochila de comida (tope FOOD_PACK_CAP) y se come con el objeto rápido (X elige, F usa).
+//   · Suministro por MEDIDOR de nutrición (no por conteo al azar): cada zona tiene un presupuesto de hambre por piso
+//     (FOOD_BUDGET, medido con Monte Carlo para un jugador normal), con arrastre de sobrante entre pisos. Los cofres aportan aparte (FOOD_CHEST_AVG).
+// ══════════════════════════════════════════════════════════════════
+const FOOD_DEFS={manzana:{n:'Manzana',v:100,ic:'🍎'},pan:{n:'Pan',v:70,ic:'🍞'},pollo:{n:'Pollo asado',v:250,ic:'🍗'},racion:{n:'Ración de Viaje',v:500,ic:'🍱'}};
+const FOOD_ORDER=['manzana','pan','pollo','racion'];
+let FOOD_PACK_CAP=8;                              // comidas en la mochila (todas juntas)
+let FOOD_BUDGET=[335,480,575,720,815];            // hambre por piso (zonas 1–5), antes de cofres. Era 280/400/480/600/680 ("más dura" elegida por el Director); +20 % el 28 dic para compensar el nuevo gasto por atacar (2) y el Pan de +70
+let FOOD_CHEST_AVG=60,FOOD_BIG_P=0.55,FOOD_BUDGET_MUL=1; // aporte medio de los cofres por piso (se descuenta); prob. de Pollo; dial global de dificultad
+let genFoodCarry=0;                               // sobrante de nutrición que pasa de un piso al siguiente durante la generación
+function foodZoneOf(fi){const i=ZONES.findIndex(z=>fi+1>=z.min&&fi+1<=z.max);return Math.max(0,Math.min(4,i<0?4:i));}
+function genFoodList(fi){ // tipos de comida que le tocan a ESTE piso (los 32 pisos se generan en orden al empezar la partida)
+  genFoodCarry+=Math.max(0,FOOD_BUDGET[foodZoneOf(fi)]-FOOD_CHEST_AVG)*FOOD_BUDGET_MUL*(0.75+0.5*Math.random());
+  const out=[];
+  while(genFoodCarry>=70){
+    if(genFoodCarry>=250&&Math.random()<FOOD_BIG_P){out.push('pollo');genFoodCarry-=250;}
+    else if(genFoodCarry>=100&&Math.random()<0.5){out.push('manzana');genFoodCarry-=100;}
+    else{out.push('pan');genFoodCarry-=70;}
+  }
+  return out;
+}
+function foodPack(){if(!pl.foodPack)pl.foodPack={manzana:0,pan:0,pollo:0,racion:0};return pl.foodPack;}
+function foodTotal(){const P=foodPack();return FOOD_ORDER.reduce((a,t)=>a+(P[t]||0),0);}
+function addFood(t){if(!FOOD_DEFS[t]||foodTotal()>=FOOD_PACK_CAP)return false;foodPack()[t]=(foodPack()[t]||0)+1;return true;}
+function eatFood(t){
+  const D=FOOD_DEFS[t],P=foodPack();if(!D||!(P[t]>0))return;
+  if(pl.hunger>=pl.maxHunger){msg('🍽 Estás lleno: no podés comer más por ahora.');return;} // no gasta turno ni comida
+  const add=Math.min(D.v,pl.maxHunger-pl.hunger);P[t]--;pl.hunger+=add;unlockItem(t);
+  msg(`${D.ic} Comés: ${D.n}. +${add} de hambre${add<D.v?` (te pasaste: se pierden ${D.v-add})`:''}. Mochila ${foodTotal()}/${FOOD_PACK_CAP}.`);
+  pushFloat('+'+add,'#e0b060',pl.x,pl.y);
+  endTurn(); // comer lleva un turno
+}
+// al cruzar un umbral de hambre: aviso + (en hambre severa) deja la mejor comida lista en el objeto rápido
+function hungerFoodNudge(severe){
+  if(foodTotal()<=0)return;
+  if(!severe){msg('🎒 Tenés comida en la mochila: X la elige, F la come.');return;}
+  const P=foodPack();let best=null;
+  for(const t of FOOD_ORDER)if(P[t]>0&&pl.hunger+FOOD_DEFS[t].v<=pl.maxHunger&&(!best||FOOD_DEFS[t].v>FOOD_DEFS[best].v))best=t;
+  if(!best)best=FOOD_ORDER.find(t=>P[t]>0);
+  pl.quick='f_'+best;msg(`🎒 ${FOOD_DEFS[best].ic} ${FOOD_DEFS[best].n} lista: F para comer (X cambia de objeto).`);
+}
+// ── HUNGER ────────────────────────────────────────────────────────────
 // spendHunger(extra) — TODA baja de hambre pasa por acá (incluida la extra por regen).
 // Usa comparación "antes/después" en vez de igualdad exacta (h===900) porque una baja de
 // más de 1 punto en el mismo turno podía saltarse el número exacto y perderse el aviso
 // — y peor: el chequeo de inanición (h===0, pierde HP) directamente no corría para esa
 // porción extra, porque antes se aplicaba fuera de esta función.
-function spendHunger(extra){
+function spendHunger(extra,sinBase){ // sinBase: Esperar no gasta el 1 normal del turno (el costo extra del anillo de regen sí se cobra)
   const before=pl.hunger;
   // BUG FIX propio: Math.round(0.5) en JS SIEMPRE redondea para arriba (a 1), así que
   // "mitad de velocidad" con un simple *0.5+round no hacía nada en la práctica. Un
@@ -7073,13 +7491,13 @@ function spendHunger(extra){
   // se descuenta HP de hambre cuando la deuda cruza 1 entero — con el anillo, eso pasa
   // cada 2 turnos en vez de cada 1.
   const rate=((hasRingIronStomach()||pl.runa==='ayuno'||uqHas('hungerHalf'))?0.5:1)*buffMul('hunger'); // Runa de Ayuno: no acumula con el Anillo del Estómago Firme; // Anillo del Estómago Firme: opuesto filosófico del Anillo de Regeneración; buffMul: maldición de la Fuente (Etapa 3)
-  pl.hungerDebt=(pl.hungerDebt||0)+(1+(extra||0))*rate;
+  pl.hungerDebt=(pl.hungerDebt||0)+((sinBase?0:1)+(extra||0))*rate;
   const whole=Math.floor(pl.hungerDebt);
   if(whole>0){pl.hunger=Math.max(0,pl.hunger-whole);pl.hungerDebt-=whole;}
   const h=pl.hunger;
-  if(before>900&&h<=900){msg(TEXTS.HUNGER_MILD);say('Tengo hambre...','obs',true);}
-  else if(before>400&&h<=400){msg(TEXTS.HUNGER_SEVERE);say('Tengo muchísima hambre... necesito comer algo.','warn',true);}
-  else if(before>150&&h<=150){msg(TEXTS.HUNGER_CRITICAL);say('Las fuerzas me abandonan... necesito comer ya.','warn',true);}
+  if(before>900&&h<=900){msg(TEXTS.HUNGER_MILD);say('Tengo hambre...','obs',true);hungerFoodNudge(false);}
+  else if(before>400&&h<=400){msg(TEXTS.HUNGER_SEVERE);say('Tengo muchísima hambre... necesito comer algo.','warn',true);hungerFoodNudge(true);}
+  else if(before>150&&h<=150){msg(TEXTS.HUNGER_CRITICAL);say('Las fuerzas me abandonan... necesito comer ya.','warn',true);hungerFoodNudge(true);}
   if(h===0&&!pl.godMode){
     pl.hp--;flash=180;flashCol='#805000';
     if(Math.random()<0.3)msg(TEXTS.HUNGER_FAINT);
@@ -7466,6 +7884,7 @@ function removeAllCurses(){
 //   fromAbility: true cuando el golpe viene de una habilidad que YA costó Temple —
 //         ese golpe no genera Temple (sin refunds: las habilidades no se autofinancian).
 function plAtk(enemy,ranged,opts={}){
+  pl._ataco=true; // atacar gasta energía: +ATTACK_HUNGER_EXTRA de hambre este turno (ver endTurnCore)
   const E=ET[enemy.type];
   let dmg,extra='';
   const wAtk=effAtk();
@@ -7830,6 +8249,7 @@ function killEnemy(enemy){
   // kill, ni drop. Revela que era falso, nada más.
   if(enemy.isDecoy){enemy.alive=false;msg(TEXTS.WITCH_DECOY_POP);pushBurst(enemy.x,enemy.y,'#a060e0',12);return;}
   const E=ET[enemy.type];
+  if(enemy.type==='golem_piedra')rescNucleoDrop(); // Baszek suelta SIEMPRE el Núcleo de brasa (Rescoldo)
   const rwM=enemy.rewardMul||1,rwG=rwM*rewardFloorMul('gold'),rwX=rwM*rewardFloorMul('xp'); // Ventisca: +25% oro y XP en ese piso
   enemy.alive=false;dropKeyOf(enemy);pl.gold+=goldFound((rnd((enemy.gBase??E.g)+1)+1)*GOLD_MULT*GOLD_KILL_SCALE*rwG);if(!enemy.eventEcho){pl.kills++;pl.killsByType=pl.killsByType||{};pl.killsByType[enemy.type]=(pl.killsByType[enemy.type]||0)+1;} // Etapa 3f: bajas por tipo (los Ecos no cuentan)
   const xpGanado=Math.max(1,stochRound((enemy.xpBase??E.xp)*XP_KILL_SCALE*rwX)); // etapa 1 de duración: ver XP_KILL_SCALE
@@ -8076,6 +8496,9 @@ function elegirObjetivoEnemigo(e,rango){
   const dJugador=dist2(e,pl);
   const espirituEnRango=(pl.espiritusAncestrales||[]).find(esp=>Math.max(Math.abs(e.x-esp.x),Math.abs(e.y-esp.y))<=rango);
   const jugadorEnRango=dJugador<=rango;
+  { // Rescoldo: 65% de los golpes cuando hay más de un blanco en rango (Etapa 3i)
+    const rt=rescPickTarget(e,rango,jugadorEnRango||!!espirituEnRango);if(rt)return rt;
+  }
   if(jugadorEnRango&&espirituEnRango)return Math.random()<0.5?'jugador':espirituEnRango;
   if(jugadorEnRango)return 'jugador';
   if(espirituEnRango)return espirituEnRango;
@@ -9707,7 +10130,7 @@ function clericHealDivine(){
   pl.curacionDivinaUsadaEstePiso=true;
   pl.primeraActivaUsadaEstePiso=true;
   const h=Math.floor((20+Math.floor(pl.int*2)+pl.level*3)*multCuracionClerigo());
-  pl.hp=Math.min(pl.hp+h,pl.maxHp);
+  pl.hp=Math.min(pl.hp+h,pl.maxHp);rescClericHeal(h);
   if(gratisPorPlegaria)pushFreeGrace(pl.x,pl.y);else pushDivineLight(pl.x,pl.y);
   pushFloat(`+${h}`,'#ffe090',pl.x,pl.y);
   msg(TEXTS.HEAL_DIVINE(h));flash=250;flashCol='#e8c860';endTurn();
@@ -11118,6 +11541,8 @@ function quickList(){
   L.push({id:'fuego',ic:'🔥',n:'Poción de Fuego',cnt:pl.firePot||0,fn:throwFirePotion});
   L.push({id:'para',ic:'💜',n:'Poción Paralizante',cnt:pl.paraPot||0,fn:throwParaPotion});
   L.push({id:'hielo',ic:'❄',n:'Lasca de Hielo',cnt:pl.lasca||0,fn:throwLasca});
+  FOOD_ORDER.forEach(function(t){const D=FOOD_DEFS[t];L.push({id:'f_'+t,ic:D.ic,n:D.n+' (+'+D.v+' hambre)',cnt:foodPack()[t]||0,fn:function(){eatFood(t);}});});
+  L.push({id:'kit',ic:'🔧',n:'Kit de reparación',cnt:rescActive()?(pl.rescKits||0):0,fn:useKit});
   L.push({id:'paso',ic:'🧭',n:'Paso del Peregrino',cnt:pasoAvailable()?1:0,fn:usePaso});
   L.push({id:'hongo',ic:'🍄',n:'Hongos',cnt:(typeof shroomPackCount==='function'?shroomPackCount():0),fn:useShroom});
   return L;
@@ -11184,7 +11609,7 @@ function throwFirePotion(){
   if(pl.firePot<=0){msg(TEXTS.NO_FIRE_POTIONS);return;}
   const target=nearestVisibleEnemy(6);
   if(!target){msg(TEXTS.NO_ENEMIES_TO_THROW);return;}
-  pl.firePot--;
+  pl.firePot--;pl._ataco=true;
   const E=ET[target.type];
   // Objeto físico arrojado — a diferencia de los Proyectiles Mágicos del Mago (que quedan
   // SIN esquive a propósito, Director ago 2026), esto sí se puede esquivar: es un frasco de
@@ -11245,7 +11670,7 @@ function fireRanged(){
     msg(TEXTS.NO_ENEMIES_TO_THROW);return;
   }
   const target=farOnes.sort((a,b)=>dist2(a,pl)-dist2(b,pl))[0];
-  pl.ammo[r.ammoType]--;
+  pl.ammo[r.ammoType]--;pl._ataco=true; // disparar también gasta energía
   const E=ET[target.type];
   let dmg=Math.max(1,r.rAtk+(r.mod||0));
   let extra='';
@@ -11331,20 +11756,19 @@ function sellWand(idx){
   msg(TEXTS.SELL_WAND(5));
   showInventory();
 }
-// Buscar (tecla B, spec Puertas Secretas v1.1): 1 turno completo, 35% por secreto adyacente
+// Buscar (tecla B, spec Puertas Secretas v1.1): 1 turno completo (el mundo y los enemigos actúan, y GASTA hambre; Esperar no), 35% por secreto adyacente
 // (puerta secreta O trampa oculta — unifica los dos sistemas de ocultamiento existentes).
 // Universal, cualquier clase.
 function searchAdjacent(){
   const fl=floors[cur];
-  // C) Con enemigos despiertos a la vista no podés concentrarte (no gasta turno). Para ganar un turno existe Espacio = Esperar.
-  const _amenaza=fl.enemies.some(e=>e.alive&&!e.asleep&&!e.hidden&&!e.isDecoy&&fl.cells[e.y]?.[e.x]?.vis&&!(ET[e.type].aquatic&&dist2(e,pl)>2));
-  if(_amenaza){msg(TEXTS.SEARCH_ENEMIES);return;}
+  // C) (dic 2026, Director) Buscar ES pasar el tiempo revisando: con enemigos a la vista igual se hace, el turno corre
+  //    y ellos actúan (pueden acercarse y pegarte cuerpo a cuerpo o a distancia). Ya no se bloquea.
   // A) Máximo SEARCH_MAX_SPOT búsquedas seguidas parado en la misma casilla (se reinicia al moverte). No gasta turno.
   const _s=pl._srch;
   if(!_s||_s.x!==pl.x||_s.y!==pl.y||_s.fi!==cur)pl._srch={x:pl.x,y:pl.y,fi:cur,n:0};
   if(pl._srch.n>=SEARCH_MAX_SPOT){msg(TEXTS.SEARCH_SPOT_DONE);return;}
   pl._srch.n++;
-  spendHunger(SEARCH_HUNGER_EXTRA); // B) buscar cansa: 5 de hambre en total por búsqueda (un turno normal gasta 1)
+  spendHunger(SEARCH_HUNGER_EXTRA,true); // B) buscar cansa: +4 acá y +1 del endTurn() = 5 de hambre en total por búsqueda (antes eran 6: spendHunger ya sumaba su propio 1)
   let foundDoor=0,foundTrap=0;
   const foundB1=bridgeSearch(fl),foundB2=shroomSearch(fl),foundBridge=foundB1||foundB2; // Etapa 3h/3i: puente (tablones podridos) y racimos de hongos de la sala (100%); se evalúan los dos
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
@@ -11360,6 +11784,8 @@ function searchAdjacent(){
   else if(!foundBridge)msg(TEXTS.SEARCH_NOTHING);
   endTurn();
 }
+// Esperar (Espacio / .): pasa el turno (enemigos, estados y mundo avanzan) pero NO gasta hambre; Buscar sí (dic 2026, Director)
+function esperarTurno(){pl._movioEsteTurno=true;pl._esperando=true;try{endTurn();}finally{pl._esperando=false;}}
 function turnUndead(){
   if(pl.cls!=='clerigo'){msg(TEXTS.CLERIC_ONLY);return;}
   if(pl.res<2){msg(TEXTS.NEED_HOLY_POWER);return;}
@@ -11611,7 +12037,9 @@ function rollChestLoot(fl,cell){
   }
   if(Math.random()<CHEST_LOOT_CHANCE.consumable){
     if(Math.random()<0.5){pl.potions++;msg(TEXTS.CHEST_POTION);}
-    else{pl.hunger=Math.min(pl.hunger+900,pl.maxHunger);msg(TEXTS.CHEST_FOOD);}
+    else{const ft3=Math.random()<0.3?'pollo':(Math.random()<0.5?'manzana':'pan');
+      if(addFood(ft3))msg(`Cofre: ${FOOD_DEFS[ft3].ic} ${FOOD_DEFS[ft3].n}. Va a tu mochila.`);
+      else{const a=Math.min(FOOD_DEFS[ft3].v,pl.maxHunger-pl.hunger);pl.hunger+=a;msg(`Cofre: ${FOOD_DEFS[ft3].ic} ${FOOD_DEFS[ft3].n}. Mochila llena: ${a>0?'lo comés ahí mismo (+'+a+').':'y no tenés hambre; lo dejás.'}`);}}
     anything=true;gotNonGold=true;
   }
   if(Math.random()<CHEST_LOOT_CHANCE.equip){
@@ -11909,11 +12337,16 @@ function checkTile(){
       const M={reveal:['revealScrolls','CHEST_REVEAL_SCROLL'],ident:['identifyScrolls','PICKUP_IDENT_SCROLL'],enchant:['enchantScrolls','CHEST_ENCHANT_SCROLL'],bless:['blessScrolls','CHEST_BLESS_SCROLL'],teleport:['teleportScrolls','CHEST_TELEPORT_SCROLL'],scare:['scareScrolls','CHEST_SCARE_SCROLL']}[it.kind]||['revealScrolls','CHEST_REVEAL_SCROLL'];
       pl[M[0]]=(pl[M[0]]||0)+1;if(it.kind==='ident')pl.cofresSinIdent=0;msg(TEXTS[M[1]]);return false;
     }
+    if(it.type==='resckit'){pl.rescKits=(pl.rescKits||0)+1;msg('🔧 Recogés un Kit de reparación de herrero. (F con Rescoldo a menos de 2 casillas)');return false;}
     if(it.type==='potion'){pl.potions++;msg(TEXTS.PICKUP_POTION);unlockItem('potion');return false;}
     if(it.type==='mpotion'){if(pl.cls==='mago'){pl.manaPot=(pl.manaPot||0)+1;msg(TEXTS.PICKUP_MANA_POTION);}else msg(TEXTS.PICKUP_MANA_POTION_USELESS);unlockItem('mpotion');return false;}
     if(it.type==='firepotion'){pl.firePot++;msg(TEXTS.PICKUP_FIRE_POTION);unlockItem('firepotion');return false;}
     if(it.type==='parapotion'){pl.paraPot++;msg(TEXTS.PICKUP_PARA_POTION);unlockItem('parapotion');return false;}
-    if(it.type==='food'){pl.hunger=Math.min(pl.hunger+800,pl.maxHunger);msg(TEXTS.PICKUP_FOOD);unlockItem('food');return false;}
+    if(FOOD_DEFS[it.type]||it.type==='food'){ // 'food' = partidas viejas → Pollo
+      const ft3=it.type==='food'?'pollo':it.type,D=FOOD_DEFS[ft3];
+      if(addFood(ft3)){msg(`${D.ic} Guardás ${D.n} en la mochila (${foodTotal()}/${FOOD_PACK_CAP}). X la elige, F la come.`);unlockItem(ft3);return false;}
+      msg(`🎒 Tu mochila de comida está llena (${FOOD_PACK_CAP}). Dejás ${D.n} en el suelo: comé algo y volvé por él.`);return true; // queda en el piso, como la astilla de hueso
+    }
     if(it.type==='astilla_hueso'){
       // Rework Poder Sagrado (ago 2026): se queda en el suelo si seguís lleno, igual que
       // dejaste — el jugador vuelve cuando gastó Poder Sagrado y tiene lugar de verdad.
@@ -12023,6 +12456,7 @@ function tryMove(dx,dy){
     if(target){plAtk(target,true);endTurn();return;}
   }
   pl._fromX=pl.x;pl._fromY=pl.y;pl._ldx=dx;pl._ldy=dy;
+  if(rescActive()&&pl.resc.x===nx&&pl.resc.y===ny){pl.resc.x=pl.x;pl.resc.y=pl.y;} // intercambio de lugar con Rescoldo
   pl.x=nx;pl.y=ny;pl._movioEsteTurno=true;partStep(pl._fromX,pl._fromY);
   // Verdadera Forma (Bárbaro, Bestia, nivel 35): movimiento x2 — un segundo paso en la
   // MISMA dirección, en el mismo turno. Solo si la segunda celda está libre de verdad (sin
@@ -12156,8 +12590,11 @@ function heroThoughts(){
     }
   }
 }
+// Energía gastada atacando (dic 2026): además de los ataques que marcan pl._ataco (cuerpo a cuerpo, disparo, poción de fuego),
+// cualquier turno en que los enemigos del piso PIERDEN vida por culpa del jugador (hechizos, habilidades, proyectiles mágicos…) cuenta como ataque.
+function enemyHpSum(){const fl=floors[cur];return fl?fl.enemies.reduce((a,e)=>a+(e.alive?e.hp:0),0):0;}
 function endTurn(){ // envoltorio: la Túnica del Eco devuelve el maná de un hechizo con 20% de chance
-  ecoPre();const r=endTurnCore();ecoPost();return r;
+  ecoPre();const r=endTurnCore();ecoPost();pl._enSnap={fi:cur,v:enemyHpSum()};return r;
 }
 function endTurnCore(){
   if(gs!==GS.PLAYING)return;
@@ -12558,7 +12995,9 @@ function endTurnCore(){
     pl.hp=Math.min(pl.hp+healAmount,pl.maxHp);pushFloat(`+${healAmount}`,'#60e060',pl.x,pl.y);
     hungerExtra=20*ringHeal; // solo el anillo come raciones
   }
-  spendHunger(hungerExtra); // -1 normal + el costo extra de curar (solo si el anillo curó), en un solo chequeo de umbrales
+  spendHunger(hungerExtra+((pl._ataco||(pl._enSnap&&pl._enSnap.fi===cur&&enemyHpSum()<pl._enSnap.v-0.5))?ATTACK_HUNGER_EXTRA:0),!!pl._esperando); // -1 normal (0 al Esperar), +1 si atacaste (2 en total), Buscar +4 (5 en total)
+  pl._ataco=false; // (+ el costo extra de curar del anillo, todo en un solo chequeo de umbrales)
+  rescTick(); // Rescoldo actúa después del jugador y antes de los enemigos
   tickEnemies(floors[cur]);
   pondCheck(); // Estanque helado: pelear sobre el hielo lo rompe
   if(pl.regenLock>0)pl.regenLock--; // al final: ver BUG FIX arriba
@@ -12859,9 +13298,18 @@ function tickEnemiesInner(fl){
     // (rango E.r + línea de visión real, se queda esperando en su guarida si no te ve).
     const enraged=E.breathes&&e.hp<e.maxHp*0.5;
     // Dragón Dorado: aliento de fuego a distancia (fase 2 = más frecuente/dañino)
-    if(E.breathes&&dd>=2&&dd<=E.r){
+    // Rescoldo también es blanco válido del aliento (dic 2026, Director): a 2+ casillas del Dragón y con línea de visión.
+    const _rBr=E.breathes&&rescTargetable()?(()=>{const R=pl.resc,d=Math.max(Math.abs(e.x-R.x),Math.abs(e.y-R.y));return d>=2&&d<=E.r&&los(e.x,e.y,R.x,R.y,fl.cells);})():false;
+    if(E.breathes&&((dd>=2&&dd<=E.r)||_rBr)){
       const chance=enraged?0.55:0.3;
       if(Math.random()<chance){
+        const _plOk=dd>=2&&dd<=E.r;
+        if(_rBr&&(!_plOk||Math.random()<RESC_AGGRO)){ // ambos en rango: 65% Rescoldo / 35% jugador (mismo reparto que el resto de los enemigos)
+          const rd=zoneDmg(e,enraged?18+rnd(14):10+rnd(10));
+          pushProjectile(e.x,e.y,pl.resc.x,pl.resc.y,'#ff8000');
+          rescHurt(rd,'🔥 El aliento del Dragón');
+          return;
+        }
         const dmg=pl.godMode?0:zoneDmg(e,enraged?18+rnd(14):10+rnd(10)); // godMode antes de rnd(), misma secuencia de dados
         const finalDmg=hasRingScales()&&dmg>0?Math.ceil(dmg/2):dmg;
         if(hasRingScales()&&dmg>0)msg(TEXTS.RING_SCALES_BREATH);
@@ -12918,8 +13366,9 @@ function tickEnemiesInner(fl){
       }
       // aiState==='active' — cae al código existente de abajo, sin tocar nada
     }
-    if(dd===1||(pl.espiritusAncestrales&&pl.espiritusAncestrales.length)){
+    if(dd===1||(pl.espiritusAncestrales&&pl.espiritusAncestrales.length)||rescTargetable()){
       const objetivo=elegirObjetivoEnemigo(e,1);
+      if(objetivo&&objetivo.isResc){enAtkResc(e);return;}
       if(objetivo==='jugador'){enAtk(e);return;}
       if(objetivo){enAtkEspiritu(e,objetivo);return;}
     }
@@ -12952,7 +13401,9 @@ function tickEnemiesInner(fl){
         const dEsp=Math.max(Math.abs(e.x-esp.x),Math.abs(e.y-esp.y));
         return dEsp>=2&&dEsp<=(E.rangedRange||E.r)&&los(e.x,e.y,esp.x,esp.y,fl.cells);
       });
-      if(E.ranged&&webListo(e,E)&&(jugadorEnRango||espirituObjetivo)&&Math.random()<(E.rangedChance||0.5)){
+      const rescObj=rescRangedTarget(e,E);
+      if(E.ranged&&webListo(e,E)&&(jugadorEnRango||espirituObjetivo||rescObj)&&Math.random()<(E.rangedChance||0.5)){
+        if(rescObj&&(!(jugadorEnRango||espirituObjetivo)||Math.random()<RESC_AGGRO)){fireRangedAtResc(e,E);return;}
         if(jugadorEnRango&&espirituObjetivo){
           if(Math.random()<0.5)fireRangedAtPlayer(e,E);else fireRangedAtEspiritu(e,E,espirituObjetivo);
         }else if(jugadorEnRango)fireRangedAtPlayer(e,E);
@@ -13862,16 +14313,16 @@ function showControlsHelp(){
   document.getElementById('controls-body').innerHTML=
     hdr('🚶 MOVIMIENTO Y TURNOS')
     +kRow('Flechas / WASD','Moverse y atacar','Moverte hacia un enemigo adyacente lo ataca. Mantener apretada la tecla repite el movimiento. También podés clickear/tocar una casilla adyacente.')
-    +kRow('Espacio / .','Esperar','Pasás el turno sin moverte. El mundo se mueve igual: hambre, enemigos y estados avanzan. Esperar REDUCE A LA MITAD el daño del sangrado (igual que caminar sin combatir).')
+    +kRow('Espacio / .','Esperar','Pasás el turno sin moverte. El mundo se mueve igual (enemigos y estados avanzan) pero NO gastás hambre ni reparás a Rescoldo. Hambre por acción: caminar 1, atacar 2, buscar 5, esperar 0. Esperar REDUCE A LA MITAD el daño del sangrado (igual que caminar sin combatir).')
     +skills
     +hdr('🎒 OBJETOS Y CONSUMIBLES')
-    +kRow('F','Usar objeto rápido','Usa el objeto marcado en el recuadro 🎒 del panel lateral: Poción de Vida (cura 15 + nivel×3 de HP), Poción de Maná (Mago, +8 PM), Poción de Fuego (14-25 de daño), Poción Paralizante (3 turnos) o Lasca de Hielo Eterno (congela 5 turnos). Las arrojadizas van al enemigo visible más cercano (rango 6). También se usa clickeando el recuadro.')
+    +kRow('F','Usar objeto rápido','Usa el objeto marcado en el recuadro 🎒 del panel lateral: Poción de Vida (cura 15 + nivel×3 de HP), comida de la mochila (Pan +70, Manzana +100, Pollo +250, Ración +500 de hambre), Poción de Maná (Mago, +8 PM), Poción de Fuego (14-25 de daño), Poción Paralizante (3 turnos) o Lasca de Hielo Eterno (congela 5 turnos). Las arrojadizas van al enemigo visible más cercano (rango 6). También se usa clickeando el recuadro.')
     +kRow('X','Cambiar objeto rápido','Pasa al siguiente objeto que tengas (no gasta turno). Después de usar cualquier objeto que no sea la Poción de Vida, el selector vuelve solo a la Poción de Vida: así F siempre te cura salvo que elijas otra cosa a propósito.')
     +kRow('C','Cerrar puerta','Cierra la puerta abierta que tenés pegada (gasta un turno). Para escapar: el que te persigue gasta su turno en abrirla o romperla, y las bestias no pueden. Se prefiere la que dejaste atrás.')
     +kRow('(en F)','Hongos cosechados','Se eligen con X como cualquier objeto rápido; al usarlos abrís tu bolsa y comés uno (gasta un turno). Se cosechan en la sala de Hongos luminosos (Zona 2); buscá con B dentro de la sala para saber qué hace cada color.')
     +kRow('I','Inventario','Equipar y vender repuestos, leer pergaminos, usar varitas, comer raciones. Tope de '+INVENTORY_CAP+' repuestos de equipo.')
     +hdr('🧭 EXPLORACIÓN Y COMBATE A DISTANCIA')
-    +kRow('B','Buscar','Revisás las casillas adyacentes buscando puertas secretas y trampas ocultas (35% por cada una). Cuesta un turno y 5 de hambre, máximo 3 veces seguidas en la misma casilla (movete para reiniciar) y no podés con enemigos despiertos a la vista — para ganar un turno, usá Espacio.')
+    +kRow('B','Buscar','Revisás las casillas adyacentes buscando puertas secretas y trampas ocultas (35% por cada una). Es pasar el tiempo revisando: cuesta un turno entero y 5 de hambre, y el mundo se mueve igual — si hay enemigos cerca pueden acercarse y golpearte, cuerpo a cuerpo o a distancia. Máximo 3 veces seguidas en la misma casilla (movete para reiniciar). Esperar (Espacio) también pasa el turno pero no gasta hambre.')
     +kRow('R','Disparo a distancia','Dispara tu arma a distancia (con munición) al enemigo visible más cercano en rango y línea de visión. No podés apuntarle a un enemigo pegado a vos — pero sí disparar por encima de él a los del fondo, comiéndote sus golpes.')
     +hdr('🗺 INTERFAZ')
     +kRow('TAB','Estadísticas','Abre el inventario con la ficha del personaje desplegada al costado (atributos, ataque/defensa, bolsillo, progreso). Dentro del inventario, TAB la muestra u oculta; también está el botón 📊 de arriba.')
@@ -14241,6 +14692,14 @@ function showBestiaryScreen(mode){
     h+=cardFor(k,ET[k].n,BESTIARY_INFO[k].range,BESTIARY_INFO[k].threat,BESTIARY_INFO[k].flavor,'#e0602a');
   });
   h+='</div>';
+  // Compañero: Rescoldo (se registra al armarlo; el memorial se actualiza con sus pisos y bajas)
+  h+=`<div class="best-section">EL COMPAÑERO</div><div class="best-grid">`;
+  {const R=pl&&pl.resc,M=pl&&pl.rescMemorial;let fl2=BESTIARY_INFO.rescoldo.flavor;
+   const nK=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
+   if(M)fl2+=` <i>En su memoria: ${M.floors} pisos recorridos, ${M.kills} bajas. Se apagó en el piso ${M.floorDied}.</i>`;
+   else if(R&&R.built)fl2+=` <i>Lleva ${Object.keys(R.visited||{}).length} pisos recorridos y ${nK(R.kills)} bajas a tu lado.</i>`;
+   h+=cardFor('rescoldo','Rescoldo',BESTIARY_INFO.rescoldo.range,0,fl2,'#ff9a40');}
+  h+='</div>';
   // Boss final
   h+=`<div class="best-section">EL GUARDIÁN FINAL · PISO 32</div><div class="best-grid">`;
   h+=cardFor('dragon_dorado',ET.dragon_dorado.n,BESTIARY_INFO.dragon_dorado.range,BESTIARY_INFO.dragon_dorado.threat,BESTIARY_INFO.dragon_dorado.flavor,'#e0602a');
@@ -14249,7 +14708,7 @@ function showBestiaryScreen(mode){
   if(soloObjetos){
     h='';bestCanvasQueue=[];
     h+=`<div class="best-section">OBJETOS Y CONSUMIBLES</div><div class="best-grid">`;
-    ['gold','potion','mpotion','firepotion','parapotion','food','weapon','armor','helmet','gloves','shield','boots','jewelry','amulet'].forEach(k=>{
+    ['gold','potion','mpotion','firepotion','parapotion','manzana','pan','pollo','racion','weapon','armor','helmet','gloves','shield','boots','jewelry','amulet'].forEach(k=>{
       h+=itemCardFor(k);
     });
     h+='</div>';
@@ -14265,12 +14724,12 @@ function showBestiaryScreen(mode){
   show('s-bestiary');
   renderBestiaryCanvases();
 }
-const CREATURE_DRAW_FN={anguila:(x,y)=>dAnguila(x,y),reflejo_escarcha:(x,y)=>dReflejo(x,y,'guerrero'),gusano_excavador:(x,y)=>dGusano(x,y),caballero_piedra:(x,y)=>dCaballeroPiedra(x,y,0,false),ratag:dRata,emu:dEmu,kobold:dKobold,goblin:dGoblin,esqueleto:dEsqueleto,cascabel:dCascabel,hobgoblin:dHobgoblin,zombi:dZombi,gnoll:dGnoll,duende:dDuende,orco:dOrco,aquator:dAquator,espectro:dEspectro,ojo:dOjo,hielo:dHielo,ogro:dOgro,centauro:dCentauro,ninfa:dNinfa,troll:dTroll,vampiro:dVampiro,medusa:dMedusa,lich:dLich,grifo:dGrifo,jabberwock:dJabberwock,urvile:dUrvile,mimic:dMimicRevealed,dragon_dorado:(cx,cy)=>dDragonDorado(cx,cy,1),
+const CREATURE_DRAW_FN={rescoldo:(x,y)=>dRescoldo(x,y,1,0,true),anguila:(x,y)=>dAnguila(x,y),reflejo_escarcha:(x,y)=>dReflejo(x,y,'guerrero'),gusano_excavador:(x,y)=>dGusano(x,y),caballero_piedra:(x,y)=>dCaballeroPiedra(x,y,0,false),ratag:dRata,emu:dEmu,kobold:dKobold,goblin:dGoblin,esqueleto:dEsqueleto,cascabel:dCascabel,hobgoblin:dHobgoblin,zombi:dZombi,gnoll:dGnoll,duende:dDuende,orco:dOrco,aquator:dAquator,espectro:dEspectro,ojo:dOjo,hielo:dHielo,ogro:dOgro,centauro:dCentauro,ninfa:dNinfa,troll:dTroll,vampiro:dVampiro,medusa:dMedusa,lich:dLich,grifo:dGrifo,jabberwock:dJabberwock,urvile:dUrvile,mimic:dMimicRevealed,dragon_dorado:(cx,cy)=>dDragonDorado(cx,cy,1),
   aracnido:dAracnido,trasgo_chaman:dTrasgoChaman,troglodita:dTroglodita,
   sapo_gigante:dSapoGigante,grick:dGrick,sanguijuela:dSanguijuela,lagarto_hombre:dHombreLagarto,
   ahogado:dAhogado,bullywug:dBullywug,hidra_pantano:dHidraPantano,
   momia_helada:dMomiaHelada,yeti:dYeti,elemental_hielo:dElementalHielo};
-const ITEM_DRAW_FN={gold:iGold,potion:iPotion,mpotion:iMPotion,firepotion:iFirePotion,parapotion:iParaPotion,food:iFood,weapon:(cx,cy)=>iWeapon(cx,cy,false),armor:(cx,cy)=>iArmor(cx,cy,false),helmet:(cx,cy)=>iHelmet(cx,cy,false),gloves:(cx,cy)=>iGloves(cx,cy,false),shield:(cx,cy)=>iShield(cx,cy,false),boots:(cx,cy)=>iBoots(cx,cy,false),jewelry:(cx,cy)=>iJewelry(cx,cy,false)};
+const ITEM_DRAW_FN={gold:iGold,potion:iPotion,mpotion:iMPotion,firepotion:iFirePotion,parapotion:iParaPotion,manzana:(cx,cy)=>foodIcon(cx,cy,1.1,iManzana),pan:(cx,cy)=>foodIcon(cx,cy,1.4,iPan),pollo:(cx,cy)=>foodIcon(cx,cy,1.8,iPollo),racion:(cx,cy)=>foodIcon(cx,cy,1.8,iRacion),weapon:(cx,cy)=>iWeapon(cx,cy,false),armor:(cx,cy)=>iArmor(cx,cy,false),helmet:(cx,cy)=>iHelmet(cx,cy,false),gloves:(cx,cy)=>iGloves(cx,cy,false),shield:(cx,cy)=>iShield(cx,cy,false),boots:(cx,cy)=>iBoots(cx,cy,false),jewelry:(cx,cy)=>iJewelry(cx,cy,false)};
 function renderBestiaryCanvases(){
   bestCanvasQueue.forEach(({id,fn})=>{
     const c=document.getElementById(id);
@@ -14288,7 +14747,7 @@ function unlockCreature(type){
   if(!pl||!pl.bestiary)return;
   if(pl.bestiary.creatures[type])return;
   pl.bestiary.creatures[type]=true;
-  const E=ET[type];
+  const E=ET[type]||{n:type==='rescoldo'?'Rescoldo':type};
   msg(TEXTS.BESTIARY_CREATURE_UNLOCKED(E));
 }
 function unlockItem(type){
@@ -14329,20 +14788,22 @@ function sellableItems(){
   });
   return list;
 }
-const SHOP_CONSUMABLE_CAP={potion:2,food:2,mpotion:1,firepotion:1,parapotion:1};
+const SHOP_CONSUMABLE_CAP={potion:2,food:2,mpotion:1,firepotion:1,parapotion:1,resckit:1};
 function shopStock(){
   const f=pl.floor;
   if(pl.shopConsumFloor!==f){
     pl.shopConsumFloor=f;
-    pl.shopBought={potion:0,food:0,mpotion:0,firepotion:0,parapotion:0};
+    pl.shopBought={potion:0,food:0,mpotion:0,firepotion:0,parapotion:0,resckit:0};
   }
+  if(pl.shopBought.resckit===undefined)pl.shopBought.resckit=0;
   const left=id=>SHOP_CONSUMABLE_CAP[id]-pl.shopBought[id];
   const stock=[];
   if(left('potion')>0)stock.push({id:'potion',n:`🧪 Poción de Vida (quedan ${left('potion')})`,price:14+f*3,desc:'+15+3×Nv HP al usar'});
-  if(left('food')>0)stock.push({id:'food',n:`🍗 Ración de Viaje (quedan ${left('food')})`,price:9+f*2,desc:'Restaura 800 de hambre'});
+  if(left('food')>0)stock.push({id:'food',n:`🍱 Ración de Viaje (quedan ${left('food')})`,price:9+f*2,desc:'+500 de hambre. Va a la mochila (F la come)'});
   if(pl.cls==='mago'&&left('mpotion')>0)stock.push({id:'mpotion',n:'💧 Poción de Maná',price:12+f*3,desc:'+8 PM al usar'});
   if(left('firepotion')>0)stock.push({id:'firepotion',n:'🔥 Poción de Fuego',price:18+f*3,desc:'Arrojadiza: daño de área'});
   if(left('parapotion')>0)stock.push({id:'parapotion',n:'💜 Poción Paralizante',price:16+f*3,desc:'Arrojadiza: paraliza al enemigo'});
+  if(rescActive()&&left('resckit')>0)stock.push({id:'resckit',n:`🔧 Kit de reparación (quedan ${left('resckit')})`,price:28+f*6,desc:`Cura ${RESC_KIT_HEAL} HP a Rescoldo`});
   // Un item de equipo aleatorio, único por visita (se genera una sola vez y se guarda)
   if(!pl.shopGear||pl.shopGearFloor!==f){
     const tables=[{k:'weapon',t:WEAPS},{k:'armor',t:ARMS},{k:'helmet',t:HELMS},{k:'gloves',t:GLOVES},{k:'shield',t:SHIELDS},{k:'boots',t:BOOTS},{k:'jewelry',t:JEWELRY},{k:'ranged',t:RANGED}];
@@ -14430,15 +14891,17 @@ function sellItem(slotKey,idx){
 function buyItem(id,price){
   if(pl.gold<price){msg(TEXTS.NOT_ENOUGH_GOLD);return;}
   if((id==='gear'||id==='greatweapon')&&totalInventoryCount()>=INVENTORY_CAP){msg(TEXTS.INVENTORY_FULL_CANT_BUY);return;}
+  if(id==='food'&&foodTotal()>=FOOD_PACK_CAP){msg('🎒 Tu mochila de comida está llena ('+FOOD_PACK_CAP+'). Comé algo antes de comprar.');return;}
   // Tope por visita de los consumibles simples — chequeo defensivo (shopStock ya los oculta
   // al agotarse, esto cubre cualquier estado de UI desactualizado).
   if(SHOP_CONSUMABLE_CAP[id]!==undefined&&pl.shopBought[id]>=SHOP_CONSUMABLE_CAP[id]){msg(TEXTS.SHOP_SOLD_OUT);return;}
   pl.gold-=price;
   if(id==='potion'){pl.potions++;pl.shopBought.potion++;msg(TEXTS.BUY_POTION);}
-  else if(id==='food'){pl.hunger=Math.min(pl.hunger+800,pl.maxHunger);pl.shopBought.food++;msg(TEXTS.BUY_FOOD);}
+  else if(id==='food'){addFood('racion');pl.shopBought.food++;msg(TEXTS.BUY_FOOD);}
   else if(id==='mpotion'){pl.manaPot=(pl.manaPot||0)+1;pl.shopBought.mpotion++;msg(TEXTS.BUY_MANA_POTION);}
   else if(id==='firepotion'){pl.firePot++;pl.shopBought.firepotion++;msg(TEXTS.BUY_FIRE_POTION);}
   else if(id==='parapotion'){pl.paraPot++;pl.shopBought.parapotion++;msg(TEXTS.BUY_PARA_POTION);}
+  else if(id==='resckit'){pl.rescKits=(pl.rescKits||0)+1;pl.shopBought.resckit++;msg('🔧 Comprás un Kit de reparación para Rescoldo.');}
   else if(id==='gear'){
     // F2-002: las compras nunca se auto-equipan — al inventario, decisión manual
     const{slot:rawSlot,item}=pl.shopGear;
@@ -14510,7 +14973,7 @@ function showSurfaceShop(kind){
     document.getElementById('shop-sub').textContent='"Esencias, tónicos y saberes prohibidos."';
     const stock=[
       {id:'potion',n:'🧪 Poción de Vida',price:30,desc:'+15+3×Nv HP al usar'},
-      {id:'food',n:'🍗 Ración de Viaje',price:20,desc:'Restaura 800 de hambre'},
+      {id:'food',n:'🍱 Ración de Viaje',price:30,desc:'+500 de hambre. Va a la mochila (F la come)'},
       {id:'firepotion',n:'🔥 Poción de Fuego',price:38,desc:'Arrojadiza: daño de área'},
       {id:'parapotion',n:'💜 Poción Paralizante',price:34,desc:'Arrojadiza: paraliza'},
       {id:'blessing',n:'📜 Pergamino de Bendición',price:120,desc:'Remueve todas tus maldiciones'}
@@ -14565,9 +15028,10 @@ function buySurfArms(idx,price){
 function buySurfMagic(id,price){
   if(pl.gold<price)return;
   if((id==='staff_roble'||id==='staff_tejo')&&totalInventoryCount()>=INVENTORY_CAP){msg(TEXTS.INVENTORY_FULL_CANT_BUY);return;}
+  if(id==='food'&&foodTotal()>=FOOD_PACK_CAP){msg('🎒 Tu mochila de comida está llena ('+FOOD_PACK_CAP+').');return;}
   pl.gold-=price;
   if(id==='potion'){pl.potions++;msg(TEXTS.BUY_POTION);}
-  else if(id==='food'){pl.hunger=Math.min(pl.hunger+800,pl.maxHunger);msg(TEXTS.BUY_FOOD);}
+  else if(id==='food'){addFood('racion');msg(TEXTS.BUY_FOOD);}
   else if(id==='mpotion'){pl.manaPot=(pl.manaPot||0)+1;msg(TEXTS.BUY_MANA_POTION);}
   else if(id==='firepotion'){pl.firePot++;msg(TEXTS.BUY_FIRE_POTION);}
   else if(id==='parapotion'){pl.paraPot++;msg(TEXTS.BUY_PARA_POTION);}
@@ -20971,6 +21435,67 @@ function iFood(cx,cy){
   CX.fillStyle='rgba(255,255,255,.15)';CX.fillRect(cx-4,cy-2,8,2);
   CX.strokeStyle='rgba(0,0,0,.2)';CX.lineWidth=.5;for(let i=0;i<2;i++){CX.beginPath();CX.moveTo(cx-4,cy+i*2);CX.lineTo(cx+4,cy+i*2);CX.stroke();}
 }
+// ── COMIDA (dic 2026): sprites vectoriales con cel-shading (luz arriba-izquierda, contorno oscuro, luz de borde, sombra de contacto). ns = sin sombra propia (el mapa ya dibuja la suya).
+function foodIcon(cx,cy,k,fn){CX.save();CX.translate(cx,cy);CX.scale(k,k);CX.translate(-cx,-cy);fn(cx,cy);CX.restore();} // Bestiario: misma proporción real entre comidas (manzana < pan < pollo) y un poco más grandes para leerse
+function iManzana(cx,cy,ns){
+  if(!ns)sprShadow(cx,cy+5,6);
+  const OL='#3a0a0a';CX.lineJoin='round';CX.lineCap='round';
+  const body=()=>{CX.beginPath();CX.moveTo(cx,cy-4.2);CX.bezierCurveTo(cx+2.2,cy-6.2,cx+7.4,cy-4.6,cx+6.6,cy+0.8);CX.bezierCurveTo(cx+6,cy+5.4,cx+2.6,cy+7,cx,cy+5.8);CX.bezierCurveTo(cx-2.6,cy+7,cx-6,cy+5.4,cx-6.6,cy+0.8);CX.bezierCurveTo(cx-7.4,cy-4.6,cx-2.2,cy-6.2,cx,cy-4.2);CX.closePath();};
+  const g=CX.createRadialGradient(cx-2.6,cy-2.2,0.6,cx+0.6,cy+0.8,9);g.addColorStop(0,'#ff8a70');g.addColorStop(0.35,'#e23a2a');g.addColorStop(0.8,'#a41818');g.addColorStop(1,'#5c0a0c');
+  body();CX.fillStyle=g;CX.fill();CX.strokeStyle=OL;CX.lineWidth=1.1;CX.stroke();
+  CX.strokeStyle='rgba(255,190,160,.55)';CX.lineWidth=0.7;CX.beginPath();CX.moveTo(cx-6,cy+1.4);CX.bezierCurveTo(cx-6.6,cy-3,cx-3,cy-5,cx-0.8,cy-4.2);CX.stroke();        // luz de borde
+  CX.fillStyle='rgba(255,255,255,.55)';CX.beginPath();CX.ellipse(cx-3.1,cy-1.6,1.5,2.6,0.5,0,Math.PI*2);CX.fill();                                          // brillo
+  CX.strokeStyle='#4a2a10';CX.lineWidth=1.3;CX.beginPath();CX.moveTo(cx,cy-4.2);CX.quadraticCurveTo(cx+0.4,cy-6.6,cx+1.6,cy-8);CX.stroke();               // tallito
+  const lg=CX.createLinearGradient(cx+1,cy-8,cx+6,cy-5);lg.addColorStop(0,'#7ad050');lg.addColorStop(1,'#2e7a24');
+  CX.fillStyle=lg;CX.strokeStyle='#1c4a14';CX.lineWidth=0.9;CX.beginPath();CX.moveTo(cx+1.6,cy-7.4);CX.quadraticCurveTo(cx+5,cy-9.6,cx+7,cy-6.6);CX.quadraticCurveTo(cx+4,cy-5.4,cx+1.6,cy-7.4);CX.closePath();CX.fill();CX.stroke(); // hoja
+  CX.lineCap='butt';
+}
+function iPan(cx,cy,ns){
+  if(!ns)sprShadow(cx,cy+5,7);
+  const OL='#43230a';CX.lineJoin='round';CX.lineCap='round';
+  const loaf=()=>{CX.beginPath();CX.moveTo(cx-8,cy+2);CX.bezierCurveTo(cx-9,cy-4,cx-4,cy-6.4,cx,cy-6.4);CX.bezierCurveTo(cx+4,cy-6.4,cx+9,cy-4,cx+8,cy+2);CX.bezierCurveTo(cx+7.6,cy+4.8,cx+4,cy+5.4,cx,cy+5.4);CX.bezierCurveTo(cx-4,cy+5.4,cx-7.6,cy+4.8,cx-8,cy+2);CX.closePath();};
+  const g=CX.createLinearGradient(cx-7,cy-6,cx+7,cy+6);g.addColorStop(0,'#f0c27a');g.addColorStop(0.45,'#cf8a3a');g.addColorStop(1,'#80491a');
+  loaf();CX.fillStyle=g;CX.fill();CX.strokeStyle=OL;CX.lineWidth=1.1;CX.stroke();
+  CX.strokeStyle='rgba(255,235,190,.6)';CX.lineWidth=0.7;CX.beginPath();CX.moveTo(cx-7.4,cy+0.6);CX.bezierCurveTo(cx-7.6,cy-3.6,cx-4,cy-5.6,cx-0.4,cy-5.6);CX.stroke(); // luz de borde
+  CX.fillStyle='rgba(60,24,4,.28)';CX.beginPath();CX.ellipse(cx+2,cy+3.8,6,1.5,0,0,Math.PI*2);CX.fill();                                              // base tostada
+  CX.strokeStyle='#f7dea0';CX.lineWidth=1.4;for(const dx of[-3.4,0,3.4]){CX.beginPath();CX.moveTo(cx+dx-1.3,cy-3.4);CX.lineTo(cx+dx+1.1,cy+0.6);CX.stroke();}    // cortes de la corteza
+  CX.strokeStyle='rgba(70,34,8,.55)';CX.lineWidth=0.5;for(const dx of[-3.4,0,3.4]){CX.beginPath();CX.moveTo(cx+dx-0.4,cy-3.2);CX.lineTo(cx+dx+1.6,cy+0.8);CX.stroke();}
+  CX.lineCap='butt';
+}
+function iPollo(cx,cy,ns){
+  // Pollo asado de perfil: pechuga a la izquierda, alita sobre el cuerpo y patitas con hueso a la derecha (el sprite original del mapa).
+  const sx=cx,sy=cy;if(!ns)sprShadow(cx,cy+4,7);
+  const bg=CX.createLinearGradient(sx-6,sy-5,sx+4,sy+5);bg.addColorStop(0,'#f2bc62');bg.addColorStop(0.55,'#c47a30');bg.addColorStop(1,'#7a4018');
+  const OLc='#3e1e08';CX.lineJoin='round';CX.lineCap='round';
+  const leg=(x1,y1,x2,y2)=>{
+    CX.strokeStyle=OLc;CX.lineWidth=2.8;CX.beginPath();CX.moveTo(x1,y1);CX.lineTo(x2,y2);CX.stroke();
+    CX.strokeStyle='#efe4c8';CX.lineWidth=1.4;CX.beginPath();CX.moveTo(x1,y1);CX.lineTo(x2,y2);CX.stroke();
+    CX.fillStyle='#efe4c8';CX.strokeStyle=OLc;CX.lineWidth=0.7;CX.beginPath();CX.arc(x2+0.6,y2+0.2,1.3,0,Math.PI*2);CX.fill();CX.stroke();};
+  leg(sx+3,sy-0.2,sx+8.2,sy+1.2);leg(sx+2.5,sy+2.2,sx+7.4,sy+4.6);
+  CX.fillStyle=bg;CX.strokeStyle=OLc;CX.lineWidth=0.8;
+  CX.beginPath();CX.moveTo(sx+4.5,sy-2.8);CX.quadraticCurveTo(sx+7,sy-3.6,sx+6.2,sy-1.2);CX.quadraticCurveTo(sx+5.5,sy-0.6,sx+4.5,sy-1);CX.closePath();CX.fill();CX.stroke();
+  CX.beginPath();CX.ellipse(sx-0.8,sy+0.4,6.2,4.4,-0.12,0,Math.PI*2);CX.fill();CX.stroke();
+  CX.fillStyle='#a8601e';CX.beginPath();CX.ellipse(sx+1.2,sy+0.6,3,2.1,0.35,0,Math.PI*2);CX.fill();CX.stroke();
+  CX.strokeStyle='rgba(60,28,6,.6)';CX.lineWidth=0.5;CX.beginPath();CX.moveTo(sx,sy+0.4);CX.lineTo(sx+2.6,sy+1.4);CX.moveTo(sx+0.6,sy-0.6);CX.lineTo(sx+3,sy+0.4);CX.stroke();
+  CX.fillStyle='rgba(255,236,170,.7)';CX.beginPath();CX.ellipse(sx-3.2,sy-1.8,2.4,1.1,-0.5,0,Math.PI*2);CX.fill();
+  CX.lineCap='butt';
+}
+function iRacion(cx,cy,ns){
+  // Ración de Viaje: fardo de tela atado con soga, con la punta de un pan asomando.
+  if(!ns)sprShadow(cx,cy+5,7);
+  const OL='#2e2010';CX.lineJoin='round';CX.lineCap='round';
+  const pg=CX.createLinearGradient(cx-4,cy-9,cx+5,cy-4);pg.addColorStop(0,'#f0c27a');pg.addColorStop(1,'#a8601e');
+  CX.fillStyle=pg;CX.strokeStyle='#43230a';CX.lineWidth=0.9;CX.beginPath();CX.ellipse(cx+2.4,cy-6.2,3.6,2.1,-0.35,0,Math.PI*2);CX.fill();CX.stroke();       // pan que asoma
+  const bag=()=>{CX.beginPath();CX.moveTo(cx-3.6,cy-4.4);CX.quadraticCurveTo(cx-9,cy-1,cx-7.6,cy+3.4);CX.quadraticCurveTo(cx-6,cy+6.2,cx,cy+6.2);CX.quadraticCurveTo(cx+6,cy+6.2,cx+7.6,cy+3.4);CX.quadraticCurveTo(cx+9,cy-1,cx+3.6,cy-4.4);CX.quadraticCurveTo(cx,cy-5.4,cx-3.6,cy-4.4);CX.closePath();};
+  const g=CX.createLinearGradient(cx-8,cy-4,cx+8,cy+6);g.addColorStop(0,'#d8c090');g.addColorStop(0.5,'#a8895a');g.addColorStop(1,'#5e4a2a');
+  bag();CX.fillStyle=g;CX.fill();CX.strokeStyle=OL;CX.lineWidth=1.1;CX.stroke();
+  CX.strokeStyle='rgba(255,240,200,.5)';CX.lineWidth=0.7;CX.beginPath();CX.moveTo(cx-7,cy+2.4);CX.quadraticCurveTo(cx-8,cy-1,cx-3.4,cy-3.8);CX.stroke();            // luz de borde
+  CX.strokeStyle='rgba(60,40,16,.5)';CX.lineWidth=0.6;CX.beginPath();CX.moveTo(cx-2,cy-1);CX.quadraticCurveTo(cx+1,cy+2,cx+4,cy+1);CX.moveTo(cx-4,cy+2);CX.quadraticCurveTo(cx-1,cy+4.6,cx+2,cy+4.2);CX.stroke(); // pliegues
+  CX.strokeStyle='#5a3a18';CX.lineWidth=1.6;CX.beginPath();CX.moveTo(cx-5.6,cy-2.4);CX.quadraticCurveTo(cx,cy-0.4,cx+5.8,cy-2.4);CX.stroke();                     // soga
+  CX.strokeStyle='#d8b070';CX.lineWidth=0.7;CX.beginPath();CX.moveTo(cx-5.6,cy-2.6);CX.quadraticCurveTo(cx,cy-0.6,cx+5.8,cy-2.6);CX.stroke();
+  CX.fillStyle='#8a5a28';CX.strokeStyle=OL;CX.lineWidth=0.7;CX.beginPath();CX.arc(cx,cy-1.2,1.5,0,Math.PI*2);CX.fill();CX.stroke();                          // nudo
+  CX.lineCap='butt';
+}
 function iWeapon(cx,cy,magic){
   sprShadow(cx,cy+7,7);
   const bladeG=CX.createLinearGradient(cx-2,cy-7,cx+2,cy+7);
@@ -21051,7 +21576,7 @@ function iJewelry(cx,cy,magic){
 // Poción ≈ 20 cm · comida ≈ 15 cm · pieza de armadura ≈ 40–60 cm. El oro no usa escala: es una pila de monedas (drawGoldPile).
 // Armas, llaves de sello, epitafio y astilla quedan a su tamaño (arma tirada ≈ 1 m).
 const SEAL_K=0.62; // piezas de sello (llaves, sellos): más chicas que antes
-const ITEM_K={scroll:[.7,5],potion:[.55,4],mpotion:[.55,4],firepotion:[.55,4],parapotion:[.55,4],food:[.8,6],armor:[.78,7],helmet:[.7,5],gloves:[.7,5],shield:[.8,7],boots:[.7,5],jewelry:[.6,3]};
+const ITEM_K={scroll:[.7,5],potion:[.55,4],mpotion:[.55,4],firepotion:[.55,4],parapotion:[.55,4],food:[.8,6],manzana:[.45,4],pan:[.55,5],pollo:[.8,6],racion:[.8,6],armor:[.78,7],helmet:[.7,5],gloves:[.7,5],shield:[.8,7],boots:[.7,5],jewelry:[.6,3]};
 // Pila de monedas: el tamaño crece con el valor (3 monedas sueltas → montón de ~16). Posiciones deterministas por casilla.
 function drawKeyItem(sx,sy,z,mini){ // llave de color de zona, flotando con aura (mini: ícono sobre un portador)
   const C=KEY_COLS[z]||KEY_COLS[0],pu=0.6+0.4*Math.sin(animT*3),bob=Math.sin(animT*2)*1.2;
@@ -21124,6 +21649,7 @@ function drawItems(){
     if(ev.id==='circulo'){drawCirculoRunico(sx,sy,ev,c.vis);return;}
     if(ev.id==='cadaver'){drawSurvivor(sx,sy,ev,c.vis);return;}
     if(ev.id==='errante'){drawTraveler(sx,sy,ev,c.vis);return;}
+    if(ev.id.startsWith('resc_')){drawRescEvent(sx,sy,ev,c.vis);return;}
     const a=ev.used?0.35:(c.vis?1:0.55);
     CX.save();CX.globalAlpha=a;
     if(!ev.used){const pu=0.6+0.4*Math.sin(animT*3);const g=CX.createRadialGradient(sx,sy,0,sx,sy,TL*0.75);g.addColorStop(0,`rgba(200,60,50,${0.35*pu})`);g.addColorStop(1,'transparent');CX.fillStyle=g;CX.beginPath();CX.arc(sx,sy,TL*0.75,0,Math.PI*2);CX.fill();}
@@ -21201,6 +21727,8 @@ function drawItems(){
     }
     if(it.type==='gold'){
       drawGoldPile(sx,sy,it);
+    }else if(it.type==='resckit'){
+      drawKitItem(sx,sy);
     }else if(it.type==='potion'){
       CX.fillStyle='#c03020';CX.fillRect(sx-3,sy-4,6,9);CX.fillRect(sx-2,sy-7,4,4);CX.beginPath();CX.arc(sx,sy-7,3,Math.PI,0);CX.fill();CX.fillStyle='#e04030';CX.fillRect(sx-2,sy-2,4,5);CX.strokeStyle='#ff8060';CX.lineWidth=0.8;CX.strokeRect(sx-3,sy-4,6,9);
     }else if(it.type==='scroll'){
@@ -21220,23 +21748,10 @@ function drawItems(){
       CX.fillStyle='#5010a0';CX.fillRect(sx-3,sy-4,6,9);CX.fillRect(sx-2,sy-7,4,4);CX.beginPath();CX.arc(sx,sy-7,3,Math.PI,0);CX.fill();
       CX.fillStyle='#a040ff';CX.fillRect(sx-2,sy-2,4,5);
       CX.strokeStyle='#c080ff';CX.lineWidth=0.8;CX.strokeRect(sx-3,sy-4,6,9);
-    }else if(it.type==='food'){
-      // Pollo asado clásico de perfil (≈ 15×9 px base, escala .8): pechuga a la izquierda, alita sobre el cuerpo y patitas con hueso a la derecha.
-      const bg=CX.createLinearGradient(sx-6,sy-5,sx+4,sy+5);bg.addColorStop(0,'#f2bc62');bg.addColorStop(0.55,'#c47a30');bg.addColorStop(1,'#7a4018');
-      const OLc='#3e1e08';CX.lineJoin='round';CX.lineCap='round';
-      const leg=(x1,y1,x2,y2,dy)=>{ // patita: muslo + hueso con nudo
-        CX.strokeStyle=OLc;CX.lineWidth=2.8;CX.beginPath();CX.moveTo(x1,y1);CX.lineTo(x2,y2);CX.stroke();
-        CX.strokeStyle='#efe4c8';CX.lineWidth=1.4;CX.beginPath();CX.moveTo(x1,y1);CX.lineTo(x2,y2);CX.stroke();
-        CX.fillStyle='#efe4c8';CX.strokeStyle=OLc;CX.lineWidth=0.7;CX.beginPath();CX.arc(x2+0.6,y2+0.2,1.3,0,Math.PI*2);CX.fill();CX.stroke();};
-      leg(sx+3,sy-0.2,sx+8.2,sy+1.2);                       // pata de atrás
-      leg(sx+2.5,sy+2.2,sx+7.4,sy+4.6);                     // pata de adelante
-      CX.fillStyle=bg;CX.strokeStyle=OLc;CX.lineWidth=0.8;
-      CX.beginPath();CX.moveTo(sx+4.5,sy-2.8);CX.quadraticCurveTo(sx+7,sy-3.6,sx+6.2,sy-1.2);CX.quadraticCurveTo(sx+5.5,sy-0.6,sx+4.5,sy-1);CX.closePath();CX.fill();CX.stroke(); // colita
-      CX.beginPath();CX.ellipse(sx-0.8,sy+0.4,6.2,4.4,-0.12,0,Math.PI*2);CX.fill();CX.stroke();                  // cuerpo
-      CX.fillStyle='#a8601e';CX.beginPath();CX.ellipse(sx+1.2,sy+0.6,3,2.1,0.35,0,Math.PI*2);CX.fill();CX.stroke(); // alita
-      CX.strokeStyle='rgba(60,28,6,.6)';CX.lineWidth=0.5;CX.beginPath();CX.moveTo(sx,sy+0.4);CX.lineTo(sx+2.6,sy+1.4);CX.moveTo(sx+0.6,sy-0.6);CX.lineTo(sx+3,sy+0.4);CX.stroke(); // plumas
-      CX.fillStyle='rgba(255,236,170,.7)';CX.beginPath();CX.ellipse(sx-3.2,sy-1.8,2.4,1.1,-0.5,0,Math.PI*2);CX.fill();   // brillo de la pechuga
-      CX.lineCap='butt';
+    }else if(it.type==='food'||it.type==='pollo'){iPollo(sx,sy,true);
+    }else if(it.type==='manzana'){iManzana(sx,sy,true);
+    }else if(it.type==='pan'){iPan(sx,sy,true);
+    }else if(it.type==='racion'){iRacion(sx,sy,true);
     }else if(it.type==='weapon'){
       const w=it.weapon;CX.strokeStyle=w.mod>0?'#f0e050':'#c0c8d0';CX.lineWidth=2;CX.beginPath();CX.moveTo(sx,sy+7);CX.lineTo(sx,sy-7);CX.stroke();CX.lineWidth=1.5;CX.beginPath();CX.moveTo(sx-5,sy-2);CX.lineTo(sx+3,sy-2);CX.stroke();CX.fillStyle=w.mod>0?'#f0e050':'#c9a227';CX.beginPath();CX.arc(sx,sy+7,2,0,Math.PI*2);CX.fill();
     }else if(it.type==='armor'){
@@ -21337,6 +21852,7 @@ function enemyDrawFn(hType){return ({anguila:(x,y)=>dAnguila(x,y),reflejo_escarc
         momia_helada:dMomiaHelada,yeti:dYeti,elemental_hielo:dElementalHielo,golem_arcilla:(x,y)=>dGolem(x,y,'arcilla'),golem_turba:(x,y)=>dGolem(x,y,'turba'),golem_hielo:(x,y)=>dGolem(x,y,'hielo'),golem_hierro:(x,y)=>dGolem(x,y,'hierro'),golem_acero:(x,y)=>dGolem(x,y,'acero')})[hType];}
 function drawEnemies(phase,row){
   const fl=floors[cur],{cx:camX,cy:camY}=camXY();
+  drawRescoldoLayer(phase,row,camX,camY);
   const list=row!==undefined?fl.enemies.filter(e=>e.y===row):phase===undefined?fl.enemies:fl.enemies.filter(e=>phase===0?e.y<=pl.y:e.y>pl.y);
   if(phase!==undefined)list.sort((a,b)=>a.y-b.y); // de atrás hacia adelante: el que está más al sur tapa al del norte
   list.forEach(e=>{
@@ -25597,6 +26113,7 @@ function drawPanelRaw(){
       sp.slice(0,2).forEach((esp,i)=>mini('skull','#b8b8ff',`ESPÍRITU${sp.length>1?' '+(i+1):''}`,`${esp.hp}/${esp.maxHp} · ${esp.turnos}t`,esp.maxHp>0?esp.hp/esp.maxHp:0));
       if(sp.length>2)hudTxt(`+${sp.length-2} espíritus más`,x0+iw,y+7,`9px ${HUD_M}`,'#b8b8ff','right');
     }
+    if(rescActive()){const R=pl.resc;mini('shield','#ff9a40','RESCOLDO',`${Math.ceil(R.hp)}/${R.maxHp}${R.retreat?' · repliegue':R.order==='quedar'?' · espera':''}`,R.hp/R.maxHp);}
     if(pl.ranged&&pl.ranged.ammoType){ // MUNICIÓN: fila propia con barra y contador grande (dic 2026) — antes era una pastilla chica
       const at=pl.ranged.ammoType,n=pl.ammo[at]||0,low=n<=5,pu=low?(.5+.5*Math.sin(T*(n===0?7:4))):0;
       mini(at==='flechas'?(cx,cy,k)=>{hudAmmoIcon(cx,cy,k||1,true);}:(cx,cy,k)=>{hudAmmoIcon(cx,cy,k||1,false);},low?'#e84848':(at==='flechas'?'#d4a017':'#a0a0a8'),at==='flechas'?'FLECHAS':'PIEDRAS',`${n}/${AMMO_CAP}`,n/AMMO_CAP);
@@ -25994,7 +26511,8 @@ document.addEventListener('keydown',e=>{
     }
     if(e.code==='Tab'){e.preventDefault();showStats();return;}
     if(e.code==='KeyM'){e.preventDefault();gs=GS.MINIMAP;return;}
-    if(['Period','Space'].includes(e.code)){e.preventDefault();pl._movioEsteTurno=true;endTurn();return;}
+    if(['Period','Space'].includes(e.code)){e.preventDefault();esperarTurno();return;}
+    if(e.code==='KeyT'){e.preventDefault();rescToggleOrder();return;}
     if(e.code==='KeyB'){e.preventDefault();searchAdjacent();return;}
     if(e.code==='KeyR'){e.preventDefault();fireRanged();return;}
     if(e.code==='Digit1'){e.preventDefault();usarBarraSlot(1);return;}
