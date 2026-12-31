@@ -494,7 +494,7 @@ body.fr-on .ab-slot:hover{filter:brightness(1.3);}
       <summary>⌨ Ver controles</summary>
       <div class="kgrid">
         <span><kbd>WASD</kbd><kbd>↑↓←→</kbd> Moverse / atacar</span>
-        <span><kbd>Espacio</kbd> Esperar (sin hambre, ½ sangrado)</span>
+        <span><kbd>Espacio</kbd> Esperar (solo con enemigo a la vista; sin hambre, ½ sangrado)</span>
         <span><kbd>Q</kbd> Habilidad</span>
         <span><kbd>E</kbd> 2ª habilidad</span>
         <span><kbd>1</kbd>–<kbd>5</kbd> Barra de cartas</span>
@@ -786,7 +786,7 @@ body.fr-on .ab-slot:hover{filter:brightness(1.3);}
 <div id="tc" aria-hidden="true">
   <div class="tc-pad">
     <span></span><button class="tcb" data-k="ArrowUp" data-hold="1">▲</button><span></span>
-    <button class="tcb" data-k="ArrowLeft" data-hold="1">◀</button><button class="tcb sq" data-k="Space" title="Esperar un turno (sin hambre, reduce el sangrado a la mitad)"><small style="margin:0;font-size:11px;opacity:1">⏳</small></button><button class="tcb" data-k="ArrowRight" data-hold="1">▶</button>
+    <button class="tcb" data-k="ArrowLeft" data-hold="1">◀</button><button class="tcb sq" data-k="Space" title="Esperar un turno (solo con un enemigo despierto a la vista; sin hambre, reduce el sangrado a la mitad)"><small style="margin:0;font-size:11px;opacity:1">⏳</small></button><button class="tcb" data-k="ArrowRight" data-hold="1">▶</button>
     <span></span><button class="tcb" data-k="ArrowDown" data-hold="1">▼</button><span></span>
   </div>
   <div class="tc-act">
@@ -2395,7 +2395,7 @@ const TEXTS={
   SAVE_OUTDATED:'Tu partida es de una versión anterior del juego (el mapa cambió de tamaño) — hay que empezar de nuevo.',
   ENTER_DUNGEON:'✦ Entrás a la mazmorra de Grimhollow.',
   ENTER_DUNGEON_HINT1:'Busca el Grial y el Orbe... y escapá con vida a la superficie.',
-  ENTER_DUNGEON_HINT2:'F=Usar objeto · X=Cambiar objeto · Q=Habilidad · R=Distancia · B=Buscar · Espacio=Esperar (sin hambre, ½ sangrado) · C=Cerrar puerta · I=Inventario',
+  ENTER_DUNGEON_HINT2:'F=Usar objeto · X=Cambiar objeto · Q=Habilidad · R=Distancia · B=Buscar · Espacio=Esperar (solo con enemigo a la vista, sin hambre) · C=Cerrar puerta · I=Inventario',
   STAIR_SOUTH_ONLY:'⛰ Los escalones están del lado sur: rodeá y entrá subiendo desde abajo.',
   START_SURFACE1:'🌲 Despertás en el claro del bosque, a salvo. Acá nadie te ataca: prepará tu viaje.',
   START_SURFACE2:'Visitá las tiendas, el baúl y el Excelsior Transporter. La entrada de Grimhollow está al sur, entre los dos pilares.',
@@ -2546,6 +2546,8 @@ const TEXTS={
   CLERIC_ONLY:'Solo el Clérigo puede hacerlo.',
   NEED_HOLY_POWER:'Necesitás 2 poder sagrado.',
   NO_UNDEAD_NEARBY:'No hay no-muertos cerca.',
+  WAIT_NO_THREAT:'No hay nada que esperar: ningún enemigo despierto puede alcanzarte ahora. Para dejar pasar el tiempo usá Buscar (B), que gasta hambre.',
+  WAIT_NO_APPROACH:'El enemigo no se acerca: no hay nada que esperar. Actuá (atacar, moverte o Buscar).',
   PARALYZED_CANT_MOVE:'👁 Estás paralizado, no podés moverte.',
   FROZEN_CANT_MOVE:'❄ Estás congelado, no podés moverte.',
   CONFUSED_STAGGER:'🌀 Confundido, vas para otro lado...',
@@ -4901,7 +4903,7 @@ function ambushSpawnWave(fl,ev){
   const r=fl.rooms[ev.roomIdx],n=2+ev.wave;
   const corners=[[r.x,r.y],[r.x+r.w-1,r.y],[r.x,r.y+r.h-1],[r.x+r.w-1,r.y+r.h-1]];
   const pool=FPOOL[Math.min(cur,FPOOL.length-1)]||FPOOL[FPOOL.length-1];
-  const taken=(x,y)=>(x===pl.x&&y===pl.y)||fl.enemies.some(e=>e.alive&&e.x===x&&e.y===y);
+  const taken=(x,y)=>(x===pl.x&&y===pl.y)||rescEn(x,y)||fl.enemies.some(e=>e.alive&&e.x===x&&e.y===y);
   let spawned=0;
   for(let i=0;i<n;i++){
     const [cx0,cy0]=corners[i%4];
@@ -4924,7 +4926,7 @@ function ambushFinish(fl,ev){
   // Premio: cofre (2 tiradas) en la casilla libre más cercana al centro de la sala, sin pisar al jugador.
   const r=fl.rooms[ev.roomIdx];let best=null,bd=1e9;
   for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){
-    const c=fl.cells[y][x];if(c.t!==T.FLOOR||(x===pl.x&&y===pl.y)||fl.enemies.some(e=>e.alive&&e.x===x&&e.y===y)||fl.items.some(i=>i.x===x&&i.y===y))continue;
+    const c=fl.cells[y][x];if(c.t!==T.FLOOR||(x===pl.x&&y===pl.y)||rescEn(x,y)||fl.enemies.some(e=>e.alive&&e.x===x&&e.y===y)||fl.items.some(i=>i.x===x&&i.y===y))continue;
     const d=Math.abs(x-ev.x)+Math.abs(y-ev.y);if(d<bd){bd=d;best={x,y};}
   }
   if(best){const c=fl.cells[best.y][best.x];c.t=T.CHEST;c.exp=true;c.evChest={ev:'emboscada',kind:'good',rolls:2};}
@@ -6348,7 +6350,7 @@ function soulCandidates(){
 function soulStrike(fl,ev){
   const types=soulCandidates();
   if(!types.length)return false;
-  const cand=eventBfsDist(fl,pl.x,pl.y,5).filter(c=>c.d>=2&&fl.cells[c.y][c.x].t===T.FLOOR&&!fl.enemies.some(e=>e.alive&&e.x===c.x&&e.y===c.y)&&!fl.items.some(i=>i.x===c.x&&i.y===c.y)&&!(c.x===pl.x&&c.y===pl.y));
+  const cand=eventBfsDist(fl,pl.x,pl.y,5).filter(c=>c.d>=2&&fl.cells[c.y][c.x].t===T.FLOOR&&!fl.enemies.some(e=>e.alive&&e.x===c.x&&e.y===c.y)&&!fl.items.some(i=>i.x===c.x&&i.y===c.y)&&!(c.x===pl.x&&c.y===pl.y)&&!rescEn(c.x,c.y));
   if(cand.length<types.length){msg('👻 No hay lugar para que las almas salgan. Despejá el área y volvé a mirar.');return false;}
   // los Ecos nacen a 2-4 casillas del jugador (los más cercanos al rango preferido), en casillas distintas
   const pref=cand.filter(c=>c.d<=4),pool=(pref.length>=types.length?pref:cand).slice();
@@ -6363,6 +6365,7 @@ function soulStrike(fl,ev){
   });
   ev.active=true;
   msg(`👻 Las sombras del espejo se desprenden y cobran forma: ${types.map(t=>ET[t].n).join(', ')}.`);
+  if(rescActive()&&!pl.resc.retreat)msg('🤖 Rescoldo retrocede un paso: «tic…». Las sombras son tuyas, no vienen por él.'); // los Ecos son tus propias bajas: ni Rescoldo los pelea ni ellos lo golpean a él
   flash=500;flashCol='#a080d0';
   return true;
 }
@@ -6393,7 +6396,7 @@ function throwLasca(){
   if((pl.lasca||0)<=0){msg('❄ No tenés Lascas de Hielo Eterno.');return;}
   const target=nearestVisibleEnemy(6);
   if(!target){msg(TEXTS.NO_ENEMIES_TO_THROW);return;}
-  pl.lasca--;
+  pl.lasca--;pl._ataco=true; // idem: lanzamiento dirigido al enemigo = ataque
   const E=ET[target.type];
   pushProjectile(pl.x,pl.y,target.x,target.y,'#a0e0ff');
   pushBurst(target.x,target.y,'#80d0ff',18);
@@ -6940,6 +6943,7 @@ function rescState(){
 }
 function rescActive(){const R=pl&&pl.resc;return !!(R&&R.built&&!R.dead&&cur!==SURFACE&&floors[cur]&&!floors[cur].isSurface);}
 function rescTargetable(){return rescActive()&&!pl.resc.retreat;}
+function rescEn(x,y){return rescActive()&&pl.resc.x===x&&pl.resc.y===y;} // ¿Rescoldo ocupa esa casilla? (los eventos no deben nacer ni poner cofres encima de él)
 function rescPiecesHave(){const R=rescState();return (R.pieces.visor?1:0)+(R.pieces.brazo?1:0)+(R.pieces.pierna?1:0)+(R.nucleo?1:0);}
 function rescSay(force){
   const R=rescState();if(!force&&(R.turns-R.sayAt)<RESC_SAY_CD)return;
@@ -7032,7 +7036,7 @@ function rescAttack(t){
 function rescKill(t){
   const R=pl.resc,E=ET[t.type];
   const rwM=t.rewardMul||1,rwG=rwM*rewardFloorMul('gold'),rwX=rwM*rewardFloorMul('xp');
-  t.alive=false;dropKeyOf(t);
+  t.alive=false;dropKeyOf(t);pl._rescMato=true;
   pl.gold+=goldFound((rnd((t.gBase??E.g)+1)+1)*GOLD_MULT*GOLD_KILL_SCALE*rwG);
   if(!t.eventEcho){R.kills[t.type]=(R.kills[t.type]||0)+1;}
   const xp=Math.max(1,stochRound((t.xpBase??E.xp)*XP_KILL_SCALE*rwX*RESC_XP_SHARE));
@@ -7053,21 +7057,36 @@ function fireRangedAtResc(e,E){
   pushProjectile(e.x,e.y,R.x,R.y,E.rangedCol||'#c060e0');rescHurt(dmg,E.n);
 }
 function rescRangedTarget(e,E){
-  if(!rescTargetable())return false;const R=pl.resc,d=Math.max(Math.abs(e.x-R.x),Math.abs(e.y-R.y));
+  if(!rescTargetable()||e.eventEcho)return false;const R=pl.resc,d=Math.max(Math.abs(e.x-R.x),Math.abs(e.y-R.y));
   return d>=2&&d<=(E.rangedRange||E.r)&&los(e.x,e.y,R.x,R.y,floors[cur].cells);
+}
+// ── Memorial de Rescoldo (texto del Bestiario y del mensaje al apagarse) ──
+function rescPl(n,uno,otros){return n===1?`${n} ${uno}`:`${n.toLocaleString('es-AR')} ${otros||uno+'s'}`;}
+function rescTopVictima(byType){ // el tipo de enemigo que más derribó (empata: el de más XP)
+  let best=null;for(const k of Object.keys(byType||{})){if(!ET[k]||!(byType[k]>0))continue;
+    if(!best||byType[k]>byType[best]||(byType[k]===byType[best]&&ET[k].xp>ET[best].xp))best=k;}
+  return best?{tipo:best,n:byType[best]}:null;
+}
+function rescMemorialTexto(R,M){ // M = memorial (apagado) o null (sigue encendido)
+  const d=M||{floors:Object.keys((R&&R.visited)||{}).length,kills:Object.values((R&&R.kills)||{}).reduce((a,b)=>a+b,0),byType:(R&&R.kills)||{},turns:(R&&R.turns)||0};
+  const v=rescTopVictima(d.byType),pisos=rescPl(d.floors,'piso'),bajas=rescPl(d.kills,'baja'),turnos=rescPl(d.turns,'turno');
+  const fav=v?` Al que más derribó fue ${ET[v.tipo].n} (${v.n}).`:'';
+  if(M)return `Se apagó en el piso ${M.floorDied}, después de ${pisos} y ${turnos} a tu lado. Dejó ${bajas}.${fav} El núcleo quedó donde cayó, todavía tibio: «crrk…».`;
+  if(!d.kills)return `Lleva ${pisos} y ${turnos} a tu lado, y todavía no derribó a nadie.`;
+  return `Lleva ${pisos} y ${turnos} a tu lado, con ${bajas}.${fav}`;
 }
 function rescDie(){
   const R=pl.resc;R.dead=true;R.hp=0;
   const fl=floors[cur];
   pl.rescMemorial={floors:Object.keys(R.visited).length,kills:Object.values(R.kills).reduce((a,b)=>a+b,0),byType:{...R.kills},turns:R.turns,floorDied:pl.floor};
   msg('🤖 Rescoldo se apaga despacio… «crrk». Deja su núcleo en el suelo, todavía tibio.');
-  msg(`🕯 En su memoria: ${pl.rescMemorial.floors} pisos recorridos, ${pl.rescMemorial.kills} bajas.`);
+  msg(`🕯 En su memoria: ${rescPl(pl.rescMemorial.floors,'piso')} recorridos, ${rescPl(pl.rescMemorial.kills,'baja')}.`);
   flash=500;flashCol='#ff9a40';pushBurst(R.x,R.y,'#ffcc80',26);
   if(fl&&!(fl.events||[]).some(e=>e.x===R.x&&e.y===R.y))(fl.events=fl.events||[]).push({id:'resc_nucleo',x:R.x,y:R.y,roomIdx:-1,used:true});
 }
 // ── objetivo del enemigo (65% Rescoldo / 35% jugador cuando ambos están en rango) ──
 function rescPickTarget(e,rango,otherInRange){
-  if(!rescTargetable())return null;const R=pl.resc;
+  if(!rescTargetable()||e.eventEcho)return null;/* los Ecos solo van por el jugador (Rescoldo tampoco los ataca) */const R=pl.resc;
   if(Math.max(Math.abs(e.x-R.x),Math.abs(e.y-R.y))>rango)return null;
   if(!otherInRange||Math.random()<RESC_AGGRO)return R;
   return null;
@@ -7443,7 +7462,7 @@ function gainXP(xp){
 const FOOD_DEFS={manzana:{n:'Manzana',v:100,ic:'🍎'},pan:{n:'Pan',v:70,ic:'🍞'},pollo:{n:'Pollo asado',v:250,ic:'🍗'},racion:{n:'Ración de Viaje',v:500,ic:'🍱'}};
 const FOOD_ORDER=['manzana','pan','pollo','racion'];
 let FOOD_PACK_CAP=8;                              // comidas en la mochila (todas juntas)
-let FOOD_BUDGET=[335,480,575,720,815];            // hambre por piso (zonas 1–5), antes de cofres. Era 280/400/480/600/680 ("más dura" elegida por el Director); +20 % el 28 dic para compensar el nuevo gasto por atacar (2) y el Pan de +70
+let FOOD_BUDGET=[400,575,690,865,980];            // hambre por piso (zonas 1–5), antes de cofres. Calibrado el 30 dic con Monte Carlo sobre 3 estilos de juego medidos en el motor (rápido/normal/lento; ver Calibracion_Hambre_por_Estilo.md). Historia: 280/400/480/600/680 (más dura, Director) → 335/480/575/720/815 (28 dic, ataque 2 + Pan 70) → ×1,2 (30 dic, porque el jugador normal halla ≈86 % del botín, no el 100 %)
 let FOOD_CHEST_AVG=60,FOOD_BIG_P=0.55,FOOD_BUDGET_MUL=1; // aporte medio de los cofres por piso (se descuenta); prob. de Pollo; dial global de dificultad
 let genFoodCarry=0;                               // sobrante de nutrición que pasa de un piso al siguiente durante la generación
 function foodZoneOf(fi){const i=ZONES.findIndex(z=>fi+1>=z.min&&fi+1<=z.max);return Math.max(0,Math.min(4,i<0?4:i));}
@@ -7460,6 +7479,17 @@ function genFoodList(fi){ // tipos de comida que le tocan a ESTE piso (los 32 pi
 function foodPack(){if(!pl.foodPack)pl.foodPack={manzana:0,pan:0,pollo:0,racion:0};return pl.foodPack;}
 function foodTotal(){const P=foodPack();return FOOD_ORDER.reduce((a,t)=>a+(P[t]||0),0);}
 function addFood(t){if(!FOOD_DEFS[t]||foodTotal()>=FOOD_PACK_CAP)return false;foodPack()[t]=(foodPack()[t]||0)+1;return true;}
+const FOOD_INV_DESC={
+  manzana:'Una fruta cualquiera: chica, pero da más energía que el pan (+100). Un bocado y seguís.',
+  pan:'Duro pero honesto. Llena menos que una manzana (+70), aunque sea más grande.',
+  pollo:'Carne asada todavía tibia: la comida más fuerte que aparece en los pisos (+250).',
+  racion:'Provisión de viajero, pesada y sustanciosa. Solo la vende el Mercader (+500).'
+};
+function eatFromInv(t){ // botón Comer del inventario: si ya estás lleno no gasta nada; si no, cierra el inventario y come (1 turno)
+  const P=foodPack();if(!(P[t]>0))return;
+  if(pl.hunger>=pl.maxHunger){msg('🍽 Estás lleno: no podés comer más por ahora.');showInventory();return;}
+  resume();gs=GS.PLAYING;eatFood(t);
+}
 function eatFood(t){
   const D=FOOD_DEFS[t],P=foodPack();if(!D||!(P[t]>0))return;
   if(pl.hunger>=pl.maxHunger){msg('🍽 Estás lleno: no podés comer más por ahora.');return;} // no gasta turno ni comida
@@ -11632,7 +11662,7 @@ function throwParaPotion(){
   if(pl.paraPot<=0){msg(TEXTS.NO_PARA_POTIONS);return;}
   const target=nearestVisibleEnemy(6);
   if(!target){msg(TEXTS.NO_ENEMIES_TO_THROW);return;}
-  pl.paraPot--;
+  pl.paraPot--;pl._ataco=true; // arrojarla contra un enemigo es atacar: 2 de hambre este turno (aunque la esquive)
   const E=ET[target.type];
   // Mismo criterio que la Poción de Fuego: objeto físico, esquivable (a diferencia de los
   // Proyectiles Mágicos del Mago).
@@ -11694,7 +11724,7 @@ function fireWand(idx){
   if(w.key==='lightning'){
     const target=nearestVisibleEnemy(8);
     if(!target){msg(TEXTS.NO_ENEMIES_FOR_WAND);return;}
-    w.charges--;w.identified=true;
+    w.charges--;w.identified=true;pl._ataco=true; // las varitas también van dirigidas al enemigo: cuentan como ataque
     const dx=Math.sign(target.x-pl.x),dy=Math.sign(target.y-pl.y);
     let x=pl.x+dx,y=pl.y+dy,hitCount=0,lastX=pl.x,lastY=pl.y;
     while(fl.cells[y]?.[x]&&fl.cells[y][x].t!==T.WALL){
@@ -11715,7 +11745,7 @@ function fireWand(idx){
   }
   const target=nearestVisibleEnemy(8);
   if(!target){msg(TEXTS.NO_ENEMIES_FOR_WAND);return;}
-  w.charges--;w.identified=true;
+  w.charges--;w.identified=true;pl._ataco=true;
   const E=ET[target.type];
   pushProjectile(pl.x,pl.y,target.x,target.y,'#c080ff');
   if(w.key==='ice'){
@@ -11785,7 +11815,67 @@ function searchAdjacent(){
   endTurn();
 }
 // Esperar (Espacio / .): pasa el turno (enemigos, estados y mundo avanzan) pero NO gasta hambre; Buscar sí (dic 2026, Director)
-function esperarTurno(){pl._movioEsteTurno=true;pl._esperando=true;try{endTurn();}finally{pl._esperando=false;}}
+// Esperar (dic 2026, opción 2 del Director): solo con una amenaza a la vista (enemigo despierto, visible, vivo).
+// Sin amenaza no hay nada que esperar: el tiempo libre se pasa con Buscar (gasta hambre) — así nadie se
+// limpia un debuff esperando entre pelea y pelea. Mientras esperás NO se recarga nada tuyo (habilidades,
+// Furia, Rescoldo, regeneración); los efectos (buffs, veneno, maldiciones) sí avanzan: es tiempo de combate real.
+// ── Qué cuenta como "amenaza" para Esperar (dic 2026, pasos 3 y 4 del Director) ──────────────────────────
+// Una amenaza es un enemigo vivo, despierto, no oculto, no señuelo y VISIBLE que además:
+//  · te puede atacar de lejos ahora (E.ranged / rangedCurse / breathes, en su alcance y con línea de visión) → "activo", o
+//  · está pegado a vos (distancia 1) → "activo", o
+//  · te conoce (te detectó / te busca / jefe) Y puede llegar caminando a ≤ ESPERAR_ALCANCE pasos (BFS con su movilidad: voladores cruzan huecos y agua, espectros
+//    puertas; los terrestres NO atraviesan abismos, agua helada ni tablones rotos). Un enemigo del otro lado de un
+//    abismo, o a más de 6 pasos de camino, no es amenaza: no hay nada que esperar.
+// Además, contra una amenaza que solo camina hacia vos, Esperar exige que SE ACERQUE: si no progresa (inmóvil, paralizado,
+// congelado, atascado) se permite 1 espera sin progreso y a la siguiente el juego pide actuar. Cualquier otra acción
+// del héroe reinicia el conteo. Así el tiempo "gratis" de una pelea queda acotado a ≤5 turnos por acercamiento.
+const ESPERAR_ALCANCE=6,ESPERAR_SIN_PROGRESO=1;
+function pasosHastaJugador(e,E,fl,maxD){ // pasos de camino (ortogonal) del enemigo hasta el casillero del jugador; Infinity si no llega en maxD
+  const sv=[_doorPass,_tbFlyer,_tbEnemy];_doorPass=true;_tbFlyer=!!E.flies;_tbEnemy=true;
+  try{
+    const seen=new Set([e.y*512+e.x]);let fr=[[e.x,e.y]];
+    for(let d=1;d<=maxD&&fr.length;d++){const nx=[];
+      for(const[x,y]of fr)for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
+        const X=x+dx,Y=y+dy,k=Y*512+X;if(seen.has(k))continue;seen.add(k);
+        if(X===pl.x&&Y===pl.y)return d;
+        const c=fl.cells[Y]?.[X];if(!c||tileBlocked(c,fl))continue;
+        nx.push([X,Y]);}
+      fr=nx;}
+    return Infinity;
+  }finally{[_doorPass,_tbFlyer,_tbEnemy]=sv;}
+}
+function evaluarAmenaza(){
+  const fl=floors[cur],r={hay:false,activo:false,d:Infinity};
+  if(!fl||!fl.enemies)return r;
+  for(const e of fl.enemies){
+    if(!e.alive||e.asleep||e.hidden||e.isDecoy||!fl.cells[e.y]?.[e.x]?.vis)continue;
+    const E=ET[e.type]||{},dd=dist2(e,pl);
+    if(dd===1){r.hay=r.activo=true;continue;}
+    if((E.ranged||E.rangedCurse||E.breathes)&&dd<=(E.rangedRange||E.r||0)&&los(e.x,e.y,pl.x,pl.y,fl.cells)){r.hay=r.activo=true;continue;}
+    // ¿te conoce? Los enemigos en patrulla (no te detectaron: aiState 'patrol') caminan al azar y no vienen hacia vos:
+    // no hay nada que esperar. Cuentan los que te cazan (active), te buscan (alert), te detectan ahora (dd ≤ su radio con
+    // línea de visión) y los jefes / mini jefes (siempre en combate).
+    if(!(E.boss||E.miniBoss||e.aiState==='active'||e.aiState==='alert'||(dd<=(E.r||0)&&los(e.x,e.y,pl.x,pl.y,fl.cells))))continue;
+    if(dd>ESPERAR_ALCANCE+1&&!E.flies)continue; // atajo: no puede llegar en ≤6 pasos si está a más de 7 en línea
+    const d=pasosHastaJugador(e,E,fl,ESPERAR_ALCANCE);
+    if(d<=ESPERAR_ALCANCE){r.hay=true;r.d=Math.min(r.d,d);}
+  }
+  return r;
+}
+function hayAmenazaVisible(){return evaluarAmenaza().hay;}
+function esperarTurno(){
+  const A=evaluarAmenaza();
+  if(!A.hay){msg(TEXTS.WAIT_NO_THREAT);return;}
+  if(A.activo){pl._espDist=null;pl._espSinProg=0;}
+  else{ // solo hay enemigos que vienen caminando: tienen que estar acercándose
+    if(pl._espDist!=null&&A.d>=pl._espDist){
+      pl._espSinProg=(pl._espSinProg||0)+1;
+      if(pl._espSinProg>ESPERAR_SIN_PROGRESO){msg(TEXTS.WAIT_NO_APPROACH);return;}
+    }else pl._espSinProg=0;
+    pl._espDist=A.d;
+  }
+  pl._movioEsteTurno=true;pl._esperando=true;try{endTurn();}finally{pl._esperando=false;}
+}
 function turnUndead(){
   if(pl.cls!=='clerigo'){msg(TEXTS.CLERIC_ONLY);return;}
   if(pl.res<2){msg(TEXTS.NEED_HOLY_POWER);return;}
@@ -12594,6 +12684,7 @@ function heroThoughts(){
 // cualquier turno en que los enemigos del piso PIERDEN vida por culpa del jugador (hechizos, habilidades, proyectiles mágicos…) cuenta como ataque.
 function enemyHpSum(){const fl=floors[cur];return fl?fl.enemies.reduce((a,e)=>a+(e.alive?e.hp:0),0):0;}
 function endTurn(){ // envoltorio: la Túnica del Eco devuelve el maná de un hechizo con 20% de chance
+  if(!pl._esperando){pl._espDist=null;pl._espSinProg=0;} // cualquier acción que no sea Esperar reinicia el conteo de esperas sin progreso
   ecoPre();const r=endTurnCore();ecoPost();pl._enSnap={fi:cur,v:enemyHpSum()};return r;
 }
 function endTurnCore(){
@@ -12647,14 +12738,14 @@ function endTurnCore(){
   }
   // Furia del Bárbaro: se ENFRÍA — -1 cada FURIA_DECAY_TURNS turnos sin dar ni recibir
   // golpes (gainFuria resetea calmTurns). La furia no se guarda: se juega ya.
-  if(pl.cls==='barbaro'&&pl.res>0){
+  if(pl.cls==='barbaro'&&pl.res>0&&!pl._esperando){
     pl.calmTurns=(pl.calmTurns||0)+1;
     if(pl.calmTurns>=FURIA_DECAY_TURNS){pl.calmTurns=0;pl.res--;}
   }
   if(pl.cls==='barbaro'){
     // Legado de Piedra (Ancestral, nivel 12): tras 4 turnos SEGUIDOS sin recibir daño real,
     // genera un escudo de 15% de HP máxima — no se acumula (si ya tenés uno, no genera otro).
-    if((pl.abilitiesLearned||[]).includes('legado_piedra')&&pl.escudoAncestralHp<=0){
+    if((pl.abilitiesLearned||[]).includes('legado_piedra')&&pl.escudoAncestralHp<=0&&!pl._esperando){
       pl.legadoPiedraCd=(pl.legadoPiedraCd||0)+1;
       if(pl.legadoPiedraCd>=LEGADO_PIEDRA_TURNOS){
         pl.legadoPiedraCd=0;
@@ -12804,7 +12895,7 @@ function endTurnCore(){
   }
   // Última Guardia (Baluarte, nivel 24): solo el cooldown se decrementa acá — la red de
   // seguridad en sí (dejarte en 1 HP) vive en dealDamageToPlayer, en el golpe que te mataría.
-  if(pl.ultimaGuardiaCd>0)pl.ultimaGuardiaCd--;
+  if(pl.ultimaGuardiaCd>0&&!pl._esperando)pl.ultimaGuardiaCd--; // recarga: no avanza al Esperar
   // Forma Pétrea (Baluarte, nivel 30): solo la duración se decrementa acá — la inmunidad y
   // la reducción de daño ya se resuelven en controlDur()/dealDamageToPlayer.
   if(pl.formaPetreaTurnos>0){
@@ -12824,7 +12915,7 @@ function endTurnCore(){
     pushUnbreakableDome(pl.x,pl.y);
     if(pl.inquebrantableTurnos<=0)msg(TEXTS.INQUEBRANTABLE_FADES);
   }
-  if(pl.inquebrantableCd>0)pl.inquebrantableCd--;
+  if(pl.inquebrantableCd>0&&!pl._esperando)pl.inquebrantableCd--;
   // Sed de Sangre (Ímpetu, nivel 24): ventana de 2 turnos para que el próximo ataque tenga
   // el bonus — si se agota sin usarse, se pierde (no se acumula).
   if(pl.sedSangreTurnos>0){
@@ -12863,11 +12954,11 @@ function endTurnCore(){
   });
   // ── CLÉRIGO (ago 2026) ──
   if(pl.cls==='clerigo'){
-    if(pl.furiaJustaCd>0)pl.furiaJustaCd--;
+    if(pl.furiaJustaCd>0&&!pl._esperando)pl.furiaJustaCd--;
     // Latido Sagrado (Vigilia, nivel 6): cada 4 turnos, si HP<70%, cura automático y
     // gratis — el contador corre siempre, la curación solo si hace falta.
-    if(pl.latidoSagradoCd>0)pl.latidoSagradoCd--;
-    if((pl.abilitiesLearned||[]).includes('latido_sagrado')&&pl.latidoSagradoCd<=0&&pl.hp<pl.maxHp*0.7&&pl.hp>0){
+    if(pl.latidoSagradoCd>0&&!pl._esperando)pl.latidoSagradoCd--;
+    if((pl.abilitiesLearned||[]).includes('latido_sagrado')&&!pl._esperando&&pl.latidoSagradoCd<=0&&pl.hp<pl.maxHp*0.7&&pl.hp>0){
       const cura=Math.floor(pl.maxHp*0.06*multCuracionClerigo());
       pl.hp=Math.min(pl.maxHp,pl.hp+cura);
       pushSacredHeartbeat(pl.x,pl.y);
@@ -12880,7 +12971,7 @@ function endTurnCore(){
     if(pl.mantoFeTurnos>0)pl.mantoFeTurnos--;
     // Milagro Postrero (Vigilia, nivel 24): solo el cooldown — el disparo real vive en
     // dealDamageToPlayer, en el golpe que te dejaría en 0 HP o menos.
-    if(pl.milagroPostreroCd>0)pl.milagroPostreroCd--;
+    if(pl.milagroPostreroCd>0&&!pl._esperando)pl.milagroPostreroCd--;
     // Escudo del Mártir (Vigilia, nivel 27): paga una porción de la deuda acumulada cada
     // turno, repartida entre los turnos que quedan (incluido este) — así el pago total se
     // reparte parejo sin importar en qué turno se acumuló cada golpe.
@@ -12901,7 +12992,7 @@ function endTurnCore(){
     if(pl.ultimaPlegariaTurnos>0)pl.ultimaPlegariaTurnos--;
     // Comunión Plena (Comunión, nivel 30): mientras estés en 0 Poder Sagrado, +1 cada 8
     // turnos — el contador solo corre mientras res===0 (se resetea apenas subís de 0).
-    if((pl.abilitiesLearned||[]).includes('comunion_plena')){
+    if((pl.abilitiesLearned||[]).includes('comunion_plena')&&!pl._esperando){
       if(pl.res<=0){
         pl.comunionPlenaCd=(pl.comunionPlenaCd||0)+1;
         if(pl.comunionPlenaCd>=COMUNION_PLENA_TURNOS){pl.res=1;pl.comunionPlenaCd=0;pushSilentCommunion(pl.x,pl.y);msg(TEXTS.COMUNION_PLENA_TRIGGER);}
@@ -12984,13 +13075,13 @@ function endTurnCore(){
   // el lock de una trampa perdía 1 turno "gratis" (4→3 en el mismo paso) y la regen volvía
   // en 3 turnos en vez de 4. El melee (dentro de tickEnemies, después del decremento) sí
   // duraba 4. Con el decremento al final, TODA fuente de daño bloquea exactamente 4 turnos.
-  pl.turnsSinceHeal=(pl.turnsSinceHeal||0)+1;
+  if(!pl._esperando)pl.turnsSinceHeal=(pl.turnsSinceHeal||0)+1; // Esperar no regenera (ni anillo ni bendición)
   const healInterval=4;
   const ringHeal=effRegenAmt();
   const blessHeal=(pl.buffs||[]).some(b=>b.kind==='regen'&&b.turns>0)?1:0; // Bendición de la Fuente (Etapa 3): +1 HP/4 turnos, SIN costo de hambre
   const healAmount=ringHeal+blessHeal;
   let hungerExtra=0;
-  if(healAmount>0&&pl.hp<pl.maxHp&&pl.turnsSinceHeal>=healInterval&&!(pl.regenLock>0)){
+  if(healAmount>0&&!pl._esperando&&pl.hp<pl.maxHp&&pl.turnsSinceHeal>=healInterval&&!(pl.regenLock>0)){
     pl.turnsSinceHeal=0;
     pl.hp=Math.min(pl.hp+healAmount,pl.maxHp);pushFloat(`+${healAmount}`,'#60e060',pl.x,pl.y);
     hungerExtra=20*ringHeal; // solo el anillo come raciones
@@ -12998,6 +13089,7 @@ function endTurnCore(){
   spendHunger(hungerExtra+((pl._ataco||(pl._enSnap&&pl._enSnap.fi===cur&&enemyHpSum()<pl._enSnap.v-0.5))?ATTACK_HUNGER_EXTRA:0),!!pl._esperando); // -1 normal (0 al Esperar), +1 si atacaste (2 en total), Buscar +4 (5 en total)
   pl._ataco=false; // (+ el costo extra de curar del anillo, todo en un solo chequeo de umbrales)
   rescTick(); // Rescoldo actúa después del jugador y antes de los enemigos
+  if(pl._rescMato){pl._rescMato=false;ambushTick();statueTick();mirrorTick();soulTick();} // si Rescoldo remató al último enemigo de un evento, el evento avanza en ESTE turno (no uno después)
   tickEnemies(floors[cur]);
   pondCheck(); // Estanque helado: pelear sobre el hielo lo rompe
   if(pl.regenLock>0)pl.regenLock--; // al final: ver BUG FIX arriba
@@ -14245,6 +14337,16 @@ function showInventory(){
   ].join('');
   if(pl.crelic)h+=`<div class="inv-sec">Reliquia</div><div class="inv-row"><span class="inv-nm" style="color:#e8c060">🔶 ${pl.crelic.n}</span><span class="inv-tag">${RELIC_BONUS[pl.crelic.zone].short}</span></div><div style="font-size:9.5px;font-style:italic;color:#a8884c;padding:0 0 3px 22px;line-height:1.35;">${RELIC_BONUS[pl.crelic.zone].desc} Un Duende o una Ninfa puede robártela. Se entrega a quien te la pidió, en el piso ${pl.crelic.cf+1}.</div>`;
   if(scrollsHtml)h+=`<div class="inv-sec">Pergaminos</div>${scrollsHtml}`;
+  { // COMIDA (mochila): qué es, cuánto da y cómo se come (dic 2026). Comer desde acá cierra el inventario y gasta el turno, igual que F.
+    const P=foodPack(),tot=foodTotal();
+    h+=`<div class="inv-sec">Comida · mochila ${tot}/${FOOD_PACK_CAP}</div>`;
+    h+=`<div style="font-size:10px;color:#9a8a60;padding:0 0 4px 22px;">Hambre: ${Math.round(pl.hunger)}/${pl.maxHunger}. Con el objeto rápido: X elige la comida, F la come.</div>`;
+    const comidas=FOOD_ORDER.filter(t=>(P[t]||0)>0);
+    if(!comidas.length)h+=`<div style="font-size:10px;font-style:italic;color:#8a7040;padding:0 0 2px 22px;">Sin comida. Se encuentra en los pisos y en cofres; la Ración de Viaje solo la vende el Mercader.</div>`;
+    comidas.forEach(t=>{const D=FOOD_DEFS[t];
+      h+=`<div class="inv-row"><span class="inv-nm">${D.ic} ${D.n}${P[t]>1?' ×'+P[t]:''}</span><span class="inv-atk">+${D.v} hambre</span><button class="inv-btn" onclick="eatFromInv('${t}')">Comer</button></div>`
+        +`<div style="font-size:9px;font-style:italic;color:#8a7040;padding:0 0 2px 22px;">"${FOOD_INV_DESC[t]}"</div>`;});
+  }
   if(pl.wands.length){
     h+=`<div class="inv-sec">Varitas</div>`;
     pl.wands.forEach((w,i)=>{
@@ -14313,7 +14415,7 @@ function showControlsHelp(){
   document.getElementById('controls-body').innerHTML=
     hdr('🚶 MOVIMIENTO Y TURNOS')
     +kRow('Flechas / WASD','Moverse y atacar','Moverte hacia un enemigo adyacente lo ataca. Mantener apretada la tecla repite el movimiento. También podés clickear/tocar una casilla adyacente.')
-    +kRow('Espacio / .','Esperar','Pasás el turno sin moverte. El mundo se mueve igual (enemigos y estados avanzan) pero NO gastás hambre ni reparás a Rescoldo. Hambre por acción: caminar 1, atacar 2, buscar 5, esperar 0. Esperar REDUCE A LA MITAD el daño del sangrado (igual que caminar sin combatir).')
+    +kRow('Espacio / .','Esperar','Pasás el turno sin moverte, pero SOLO si hay un enemigo despierto a la vista que pueda alcanzarte (a ≤6 pasos de camino, pegado a vos o con ataque a distancia) y, si viene caminando, que se esté acercando (sirve para que gaste su turno acercándose y pegarle primero). El mundo se mueve igual (enemigos y efectos avanzan: veneno, buffs, maldiciones) pero NO gastás hambre y NO se recarga nada tuyo: ni habilidades, ni Furia, ni regeneración, ni Rescoldo. Para dejar pasar el tiempo sin enemigos usá Buscar. Hambre por acción: caminar 1, atacar 2 (cuerpo a cuerpo, disparos, pociones y lascas arrojadas, varitas, hechizos), buscar 5, esperar 0. Esperar REDUCE A LA MITAD el daño del sangrado (igual que caminar sin combatir).')
     +skills
     +hdr('🎒 OBJETOS Y CONSUMIBLES')
     +kRow('F','Usar objeto rápido','Usa el objeto marcado en el recuadro 🎒 del panel lateral: Poción de Vida (cura 15 + nivel×3 de HP), comida de la mochila (Pan +70, Manzana +100, Pollo +250, Ración +500 de hambre), Poción de Maná (Mago, +8 PM), Poción de Fuego (14-25 de daño), Poción Paralizante (3 turnos) o Lasca de Hielo Eterno (congela 5 turnos). Las arrojadizas van al enemigo visible más cercano (rango 6). También se usa clickeando el recuadro.')
@@ -14696,8 +14798,8 @@ function showBestiaryScreen(mode){
   h+=`<div class="best-section">EL COMPAÑERO</div><div class="best-grid">`;
   {const R=pl&&pl.resc,M=pl&&pl.rescMemorial;let fl2=BESTIARY_INFO.rescoldo.flavor;
    const nK=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
-   if(M)fl2+=` <i>En su memoria: ${M.floors} pisos recorridos, ${M.kills} bajas. Se apagó en el piso ${M.floorDied}.</i>`;
-   else if(R&&R.built)fl2+=` <i>Lleva ${Object.keys(R.visited||{}).length} pisos recorridos y ${nK(R.kills)} bajas a tu lado.</i>`;
+   if(M)fl2+=` <i>${rescMemorialTexto(R,M)}</i>`;
+   else if(R&&R.built)fl2+=` <i>${rescMemorialTexto(R,null)}</i>`;
    h+=cardFor('rescoldo','Rescoldo',BESTIARY_INFO.rescoldo.range,0,fl2,'#ff9a40');}
   h+='</div>';
   // Boss final
